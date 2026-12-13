@@ -9,6 +9,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m src.build_features   # 下載 Daphnet → data/processed/features.csv
 .venv\Scripts\python -m experiments.run_all  # 全部實驗 → results/、models/fog_detector.joblib
+.venv\Scripts\python -m src.stream.demo --subject S01 --speed 10   # 虛擬鞋墊即時 Demo → data/events.db
 .venv\Scripts\python -m pytest
 ```
 
@@ -50,3 +51,33 @@ py -3.12 -m venv .venv
 | `results/feature_importance.csv` | 最終 RF 模型的 feature importance |
 | `results/*.png` | 對應的圖 |
 | `models/fog_detector.joblib` | 以全部受試者訓練的最終偵測器（模型、特徵欄位、視窗、門檻、平滑長度），供即時串流使用；不進 git |
+
+## 虛擬鞋墊即時 Demo `python -m src.stream.demo`
+
+沒有實體硬體：以 64 Hz 重播一位受試者的 Daphnet 腳踝資料（可加速），經 MQTT 送進偵測端；偵測到凍結的瞬間觸發模擬提示，所有判斷與提示寫入 SQLite。LLM 不在這條即時迴路中。
+
+```
+虛擬鞋墊（重播，每 8 個樣本一包） → MQTT（內嵌 amqtt broker；失敗時退回 in-process queue）
+  → 滑動視窗 2 s／步長 0.5 s → 特徵 → Random Forest → 平滑 4 視窗 → 門檻 0.5
+  → 警報開始的那一個視窗觸發 cue（震動或語音，console 模擬） → data/events.db
+```
+
+| 參數 | 預設 | 說明 |
+|---|---|---|
+| `--subject` | `S01` | 受試者 S01–S10 |
+| `--speed` | `1` | 播放倍速；1 = 真實時間 |
+| `--minutes` | `3` | 播放幾分鐘的資料；`0` = 全部 |
+| `--start` | 第一次凍結前 30 秒 | 起點（秒） |
+| `--cue` | `vibration` | `vibration` 或 `voice` |
+| `--queue` | — | 不用 MQTT，直接用 in-process queue |
+| `--external-broker` | — | 連到已在 `--host:--port` 執行的 broker，不啟動內嵌 broker |
+
+**端到端延遲**＝視窗最後一個樣本「被量測」的時間 → 偵測判斷完成的時間，包含封包累積、MQTT 傳輸、特徵與推論。每個視窗都記錄，結束時印出 p50／p95／max 並與 1 秒要求比較。
+
+**事件資料庫 `data/events.db`**（不進 git；`src.stream.store.EventStore` 讀寫）
+
+| 表 | 內容 |
+|---|---|
+| `sessions` | 每次 Demo：受試者、倍速、傳輸方式、提示方式、起訖時間、視窗數、提示數、延遲 p50／p95／max |
+| `windows` | 每個視窗：時間（錄製時間軸）、機率、平滑後機率、警報、真實凍結比例、延遲 |
+| `cues` | 每次提示（一段警報一次）：發生時間、延遲、警報持續到何時、是否碰到真實凍結（否＝誤報，定義同 ADR 0002） |

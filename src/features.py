@@ -69,6 +69,21 @@ def _channel_features(windows: np.ndarray, fs: float, suffix: str) -> dict[str, 
     }
 
 
+def window_features(samples: np.ndarray, fs: float) -> dict[str, float]:
+    """Features of one window, as `extract_windows` computes them; keys in `FEATURE_COLUMNS` order.
+
+    `samples` has shape (window_len, 3), columns in `ANKLE_AXES` order. This is
+    what the live insole uses, one window at a time.
+    """
+    samples = np.asarray(samples, dtype=float)
+    channels = {suffix: samples[None, :, i] for i, suffix in enumerate(CHANNELS.values())}
+    channels["mag"] = np.sqrt(sum(axis_window ** 2 for axis_window in channels.values()))
+    features = {}
+    for suffix, channel_window in channels.items():
+        features.update(_channel_features(channel_window, fs, suffix))
+    return {column: float(features[column][0]) for column in FEATURE_COLUMNS}
+
+
 def _segment_windows(seg: pd.DataFrame, fs: float, size: int, step: int, fog_threshold: float) -> pd.DataFrame:
     def windowed(values):
         return sliding_window_view(np.asarray(values, dtype=float), size)[::step]

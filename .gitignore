@@ -23,3 +23,6 @@ data/processed/
 
 # Trained detector (regenerate with: python -m experiments.run_all)
 models/
+
+# Live demo event database (regenerate with: python -m src.stream.demo)
+data/events.db*
