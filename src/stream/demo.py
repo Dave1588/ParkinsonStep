@@ -23,7 +23,7 @@ from src.stream.bus import open_bus
 from src.stream.cues import CUE_MODES, check_cue_mode, cue_text
 from src.stream.insole import PACKET_SIZE, replay, samples_from_recording
 from src.stream.live import LiveDetector
-from src.stream.messages import decode_packet, encode_packet
+from src.stream.messages import Decision, Sample, decode_packet, encode_packet
 from src.stream.store import EventStore
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -42,11 +42,17 @@ log = logging.getLogger(__name__)
 def run_demo(recording: pd.DataFrame, bundle: dict, *, store: EventStore, speed: float = 1.0,
              cue_mode: str = "vibration", host: str = "127.0.0.1", port: int = 1883,
              embedded_broker: bool = True, force_queue: bool = False, packet_size: int = PACKET_SIZE,
-             announce: Callable[[str], None] = print) -> dict:
+             announce: Callable[[str], None] = print,
+             observe: Callable[[list[Sample], list[Decision]], None] | None = None,
+             stop: threading.Event | None = None) -> dict:
     """Stream `recording` through the bus into the live detector; returns the session summary.
 
     Every window verdict goes to `store`; each cue is announced and stored as an
     event. A cue's latency runs to the moment it was announced (detect -> cue).
+    `observe`, if given, sees each delivered packet's samples and the verdicts
+    they completed (on the bus thread). Setting `stop` ends the replay early;
+    what was already sent is still detected and the session is closed as usual
+    (`stopped` in the summary).
     """
     check_cue_mode(cue_mode)
     detector = LiveDetector.from_bundle(bundle)
@@ -66,6 +72,7 @@ def run_demo(recording: pd.DataFrame, bundle: dict, *, store: EventStore, speed:
                 if not samples:  # end of stream
                     finished.set()
                     return
+                decisions = []
                 for sample in samples:
                     decision = detector.push(sample)
                     if decision is None:
@@ -74,14 +81,26 @@ def run_demo(recording: pd.DataFrame, bundle: dict, *, store: EventStore, speed:
                         announce(cue_text(decision, cue_mode))
                         decision = dataclasses.replace(decision, decided_at=time.time())
                     store.record(session, decision)
+                    decisions.append(decision)
+                if observe is not None:
+                    observe(samples, decisions)
             except BaseException as error:  # surface it on the main thread instead of losing it in the bus
                 errors.append(error)
                 finished.set()
 
+        def publish(packet: list[Sample]) -> None:
+            if stop is not None and stop.is_set():
+                raise _Stopped
+            bus.publish(encode_packet(packet))
+
+        stopped = False
         try:
             bus.subscribe(on_packet)
-            replay(samples_from_recording(recording), lambda packet: bus.publish(encode_packet(packet)),
-                   fs=bundle["fs"], speed=speed, packet_size=packet_size)
+            try:
+                replay(samples_from_recording(recording), publish, fs=bundle["fs"], speed=speed,
+                       packet_size=packet_size)
+            except _Stopped:
+                stopped = True
             bus.publish(encode_packet([]), reliable=True)
             if not finished.wait(_DRAIN_TIMEOUT_S):
                 errors.append(TimeoutError("the detector did not receive the end of the stream"))
@@ -91,7 +110,11 @@ def run_demo(recording: pd.DataFrame, bundle: dict, *, store: EventStore, speed:
 
     if errors:
         raise errors[0]
-    return {"session_id": session, "subject": subject, "transport": transport, **summary}
+    return {"session_id": session, "subject": subject, "transport": transport, "stopped": stopped, **summary}
+
+
+class _Stopped(Exception):
+    """Raised inside the replay loop when `run_demo`'s `stop` is set."""
 
 
 def load_subject(subject: str, dataset_dir: Path = DATASET_DIR) -> pd.DataFrame:

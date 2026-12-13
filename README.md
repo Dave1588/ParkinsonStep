@@ -11,6 +11,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m experiments.run_all  # 全部實驗 → results/、models/fog_detector.joblib
 .venv\Scripts\python -m src.stream.demo --subject S01 --speed 10   # 虛擬鞋墊即時 Demo → data/events.db
 .venv\Scripts\python -m src.agent --demo   # 照護者 Agent 回答 5 個示範問題（無 API key 也能跑）
+.venv\Scripts\streamlit run app/main.py      # Dashboard（即時監測、事件歷史、照護者對話、週報、實驗結果）
 .venv\Scripts\python -m pytest
 ```
 
@@ -139,3 +140,28 @@ Gemini 呼叫失敗（網路、額度、key 錯誤）時自動改用離線模式
 **免責聲明**：問題含醫療詞（藥、醫、回診、治療、復健、症狀、跌倒、病），引用了 `medical: yes` 的知識卡，或產生週報時，回答末尾附「不能取代醫師或物理治療師的專業判斷」。
 
 **測試**：`tests/test_agent_tools.py`（工具計算）、`tests/test_caregiver_agent.py`（離線模式 5 個示範問題選對工具、附出處與免責）、`tests/test_llm_adapter.py`（有無 key 的切換；以假的 Gemini client 測 function calling 迴圈與失敗退回）、`tests/test_weekly_report.py`（週報內容、圖與 PDF）。
+
+## Dashboard `streamlit run app/main.py`
+
+繁體中文介面，左側選頁面。不需要硬體或 API key（沒有 `GEMINI_API_KEY` 時照護者對話用離線模式）。需要先跑過 `src.build_features` 與 `experiments.run_all`（即時監測要用原始資料與 `models/fog_detector.joblib`；缺少時頁面會提示該跑哪個指令）。
+
+| 頁面 | 內容 |
+|---|---|
+| 即時監測 | 選受試者、倍速、播放分鐘、提示方式（震動／語音）、傳輸（MQTT／in-process queue），按「開始」：最近 10 秒腳踝三軸波形、平滑後凍結機率與門檻、目前狀態（步態正常／偵測到凍結正在提示）、提示紀錄；結束時顯示延遲 p50／p95／max 是否 < 1 秒。可中途「停止」 |
+| 事件歷史 | 「即時 Demo 紀錄」：每個 session 的提示數、正確提示、誤報、延遲，選一個 session 看機率曲線與每次提示的判定；「照護紀錄（模擬 4 週）」：本週次數與上週比較、每日次數圖（本週、異常日另色）、時段與情境分布、最近紀錄 |
+| 照護者對話 | 5 個示範問題按鈕＋自由輸入；每個回答附出處、醫療問題附免責聲明，可展開看 Agent 呼叫了哪些工具與參數 |
+| 週報 | 產生本週週報（與 `--report` 相同），頁面上顯示全文與圖，可下載 PDF／Markdown |
+| 實驗結果 | 四組 Baseline 指標表（讀 `results/baselines.csv`）、各受試者表、Confusion Matrix、Feature Importance、三組參數分析圖 |
+
+**架構**：Streamlit 每次互動都會重跑頁面腳本，所以即時串流放在 `src.dashboard.live.LiveMonitor` 的背景執行緒中執行 `run_demo`（同一條 insole → MQTT → 偵測 → cue → `data/events.db` 管線），頁面每 0.5 秒讀一次快照（`st.fragment(run_every=…)`）。波形取自 `run_demo` 的 `observe` 掛勾，不另存原始樣本。事件歷史的表格由 `src.dashboard.history` 從資料庫整理，提示「正確／誤報」沿用 ADR 0002 的事件層級規則。圖表用 Altair，三軸配色取 dataviz 參考色盤的前三色，灰底為資料集標註的真實凍結（偵測端看不到這個標註），紅線為提示，每張圖都有 hover 提示。
+
+### Demo 劇本（約 5 分鐘）
+
+1. **即時監測**：S01、10 倍速、3 分鐘、震動、MQTT → 開始。約 18 秒播完：看波形在凍結時（灰底）變成高頻抖動、機率越過門檻、狀態轉為「偵測到步態凍結」，右側出現提示紀錄（2026-12-14 實跑 3 次）；結束時顯示延遲遠低於 1 秒。
+2. **事件歷史 → 即時 Demo 紀錄**：選剛才的 session，看每次提示是正確或誤報。
+3. **事件歷史 → 照護紀錄**：本週次數、每日次數圖中的異常日、時段與情境分布。
+4. **照護者對話**：依序按 5 個示範問題（次數與上週比較 → 時段情境與異常日 → 轉身時的紀錄 → 震動提示有沒有用 → 週報），展開「工具」看 Agent 的工具選擇；有 Gemini key 時同一頁改用 Gemini。
+5. **週報**：產生本週週報並下載 PDF。
+6. **實驗結果**：四組 Baseline 比較、平滑的效果、參數分析。
+
+**測試**：`tests/test_live_monitor.py`（背景串流的快照、中途停止、錯誤回報）、`tests/test_dashboard_history.py`（session 與提示表格的計數與判定）、`tests/test_dashboard_app.py`（Streamlit AppTest 走過劇本的每一頁：即時串流 → 事件歷史 → 1 個示範問題＋1 個自由輸入 → 週報 → 實驗結果，不出錯；用合成資料與替代模型，不需要資料集）。畫面外觀與真實資料下的完整操作沒有自動測試。
