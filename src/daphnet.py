@@ -83,3 +83,8 @@ def load_recording(path: Path) -> pd.DataFrame:
     rec.insert(2, "segment", segment[in_experiment].to_numpy())
     rec["fog"] = raw.loc[in_experiment, "annotation"].to_numpy() == _FREEZE
     return rec.reset_index(drop=True)
+
+
+def load_all(dataset_dir: Path) -> pd.DataFrame:
+    """All recordings of an unpacked dataset (see `fetch_dataset`), concatenated in file order."""
+    return pd.concat([load_recording(p) for p in sorted(Path(dataset_dir).glob("S*R*.txt"))], ignore_index=True)

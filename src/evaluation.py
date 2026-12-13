@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from src.daphnet import IDENTITY
+from src.features import segments
 
 _COUNTS = ["windows", "tp", "fp", "tn", "fn", "events", "detected_events", "false_alarms", "hours"]
 
@@ -44,7 +45,12 @@ class Evaluation:
     subjects: pd.DataFrame  # one row per subject (index): counts and rates
 
     def summary(self) -> dict:
-        """Rates pooled over all subjects; subjects without FoG add only to specificity and false alarms."""
+        """Rates pooled over all subjects.
+
+        Subjects without FoG have no TP/FN, so they leave sensitivity untouched;
+        their false-positive windows still count in specificity, precision/F1
+        and false alarms.
+        """
         counts = self.subjects[_COUNTS].sum()
         latencies = self.events["latency_s"].dropna().to_numpy()
         return {**counts.to_dict(), **_rates(counts, latencies)}
@@ -53,40 +59,38 @@ class Evaluation:
 def evaluate(windows: pd.DataFrame, alarms, *, window_s: float) -> Evaluation:
     """Score 0/1 `alarms` (aligned with the rows of `windows`) against the FoG annotations.
 
-    `windows` needs the identity columns, t_start_s, fog_fraction and label, in
-    the order `features.extract_windows` produces (consecutive windows of a
-    segment on consecutive rows).
+    `windows` needs the identity columns, t_start_s, fog_fraction and label
+    (as made by `features.extract_windows`); row order does not matter.
     """
     table = windows[[*IDENTITY, "t_start_s", "fog_fraction", "label"]].assign(
         alarm=np.asarray(alarms, dtype=bool))
-    table = table.sort_values([*IDENTITY, "t_start_s"], kind="stable")
 
     events, per_subject = [], {}
-    for (subject, *_), seg in table.groupby(IDENTITY, sort=True):
+    for (subject, *_), seg in segments(table):
         t = seg["t_start_s"].to_numpy()
-        ff = seg["fog_fraction"].to_numpy()
+        fog = seg["fog_fraction"].to_numpy()
         label = seg["label"].to_numpy().astype(bool)
         alarm = seg["alarm"].to_numpy()
-        c = per_subject.setdefault(subject, dict.fromkeys(_COUNTS, 0))
+        counts = per_subject.setdefault(subject, dict.fromkeys(_COUNTS, 0))
 
-        c["windows"] += len(seg)
-        c["tp"] += int((alarm & label).sum())
-        c["fp"] += int((alarm & ~label).sum())
-        c["tn"] += int((~alarm & ~label).sum())
-        c["fn"] += int((~alarm & label).sum())
-        c["hours"] += (t[-1] - t[0] + window_s) / 3600.0
+        counts["windows"] += len(seg)
+        counts["tp"] += int((alarm & label).sum())
+        counts["fp"] += int((alarm & ~label).sum())
+        counts["tn"] += int((~alarm & ~label).sum())
+        counts["fn"] += int((~alarm & label).sum())
+        counts["hours"] += (t[-1] - t[0] + window_s) / 3600.0
 
-        for start, stop in _runs(ff > 0):
+        for start, stop in _runs(fog > 0):
             if not label[start:stop].any():
                 continue  # freezing too brief to label any window: neither an event nor a false alarm
-            onset = t[start] + window_s * (1.0 - ff[start])
+            onset = t[start] + window_s * (1.0 - fog[start])
             hits = np.flatnonzero(alarm[start:stop])
             latency = t[start + hits[0]] + window_s - onset if len(hits) else float("nan")
             events.append({"subject": subject, "onset_s": onset, "detected": len(hits) > 0, "latency_s": latency})
-            c["events"] += 1
-            c["detected_events"] += int(len(hits) > 0)
+            counts["events"] += 1
+            counts["detected_events"] += int(len(hits) > 0)
 
-        c["false_alarms"] += sum(1 for start, stop in _runs(alarm) if not (ff[start:stop] > 0).any())
+        counts["false_alarms"] += sum(1 for start, stop in _runs(alarm) if not (fog[start:stop] > 0).any())
 
     events = pd.DataFrame(events, columns=["subject", "onset_s", "detected", "latency_s"])
     rows = {}

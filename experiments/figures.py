@@ -23,12 +23,12 @@ plt.rcParams.update({
 })
 
 
-def _save(fig, path: Path):
+def _save(fig, path: Path) -> None:
     fig.savefig(path)
     plt.close(fig)
 
 
-def baselines(table: pd.DataFrame, path: Path):
+def baselines(table: pd.DataFrame, n_subjects: int, path: Path) -> None:
     panels = [("sensitivity", "Sensitivity"), ("specificity", "Specificity"), ("f1", "F1"),
               ("latency_median_s", "Median latency (s)"), ("false_alarms_per_hour", "False alarms / hour")]
     fig, axes = plt.subplots(1, len(panels), figsize=(15, 3.8))
@@ -46,12 +46,12 @@ def baselines(table: pd.DataFrame, path: Path):
         ax.margins(y=0.15)
         if col in ("sensitivity", "specificity", "f1"):
             ax.set_ylim(0, 1.1)
-    fig.suptitle("Four baselines, Leave-One-Subject-Out (pooled over 10 subjects)", color=TEXT)
+    fig.suptitle(f"Four baselines, Leave-One-Subject-Out (pooled over {n_subjects} subjects)", color=TEXT)
     fig.tight_layout()
     _save(fig, path)
 
 
-def confusion_matrices(table: pd.DataFrame, path: Path):
+def confusion_matrices(table: pd.DataFrame, path: Path) -> None:
     fig, axes = plt.subplots(1, len(table), figsize=(3.3 * len(table), 3.4))
     for ax, row in zip(np.atleast_1d(axes), table.itertuples()):
         counts = np.array([[row.tn, row.fp], [row.fn, row.tp]], dtype=float)
@@ -73,7 +73,7 @@ def confusion_matrices(table: pd.DataFrame, path: Path):
     _save(fig, path)
 
 
-def feature_importance(importance: pd.Series, path: Path, top: int = 15):
+def feature_importance(importance: pd.Series, path: Path, top: int = 15) -> None:
     top_features = importance.head(top)[::-1]
     fig, ax = plt.subplots(figsize=(6.5, 5))
     ax.barh(top_features.index, top_features.to_numpy(), height=0.7, color=SERIES[0])
@@ -83,7 +83,7 @@ def feature_importance(importance: pd.Series, path: Path, top: int = 15):
     _save(fig, path)
 
 
-def sweep(table: pd.DataFrame, x: str, xlabel: str, default, path: Path):
+def sweep(table: pd.DataFrame, x: str, xlabel: str, default: float, path: Path) -> None:
     fig, axes = plt.subplots(1, 3, figsize=(14, 3.8))
     xs = table[x].to_numpy(dtype=float)
 

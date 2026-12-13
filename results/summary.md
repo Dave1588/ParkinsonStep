@@ -4,7 +4,8 @@
 
 - 資料：Daphnet 腳踝三軸，35545 個視窗（3451 FoG），10 位受試者；視窗 2 s、步長 0.5 s。
 - 驗證：Leave-One-Subject-Out；seed = 42；ML 門檻 = 0.5；平滑 = 4 視窗（2 s 因果移動平均）。
-- 無 FoG 的受試者（sensitivity、F1 為 —）只計入 specificity 與誤報率。
+- 無 FoG 的受試者（S04、S10）不影響 sensitivity；其誤判視窗計入 specificity、precision／F1 與誤報率（各受試者表中 sensitivity、F1 為 —）。
+- FI threshold = Moore et al. (2008) 的 Freeze Index 規則加上 Bächlin et al. (2010) 的 0.5–8 Hz 功率門檻（排除靜止站立）；兩個門檻在每一折的訓練受試者上以 grid search 取最佳 F1。
 
 ## 四組 Baseline（LOSO 合併）
 
@@ -31,6 +32,8 @@
 | S10 | 4454 | 0 | — | 0.999 | — | — | — | 1.614 |
 
 ## 參數分析：視窗長度（RF + smoothing）
+
+各視窗長度依自己的視窗重新多數決標籤、重新切事件，因此各列的真值（視窗數、事件集合）不完全相同；平滑固定 2 s。
 
 | window_s | sensitivity | specificity | precision | f1 | event_sensitivity | latency_median_s | latency_mean_s | false_alarms_per_hour |
 |---|---|---|---|---|---|---|---|---|

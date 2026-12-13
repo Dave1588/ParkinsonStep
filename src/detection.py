@@ -10,7 +10,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, StandardScaler
 
-from src.daphnet import IDENTITY
+from src.features import segments
 
 DETECTORS = ["freeze_index", "logistic_regression", "random_forest"]
 
@@ -128,9 +128,8 @@ def alarms_from_probabilities(windows: pd.DataFrame, probabilities, *, threshold
     when it starts. Output is aligned with the rows of `windows`.
     """
     probabilities = np.asarray(probabilities, dtype=float)
-    order = windows.reset_index(drop=True).sort_values([*IDENTITY, "t_start_s"], kind="stable")
     smoothed = np.empty_like(probabilities)
-    for _, seg in order.groupby(IDENTITY, sort=False):
+    for _, seg in segments(windows.reset_index(drop=True)):
         rows = seg.index.to_numpy()
         smoothed[rows] = smooth(probabilities[rows], smoothing)
     return (smoothed >= threshold).astype(int)

@@ -86,6 +86,16 @@ def _segment_windows(seg: pd.DataFrame, fs: float, size: int, step: int, fog_thr
     return pd.DataFrame(out, columns=COLUMNS)
 
 
+def segments(windows: pd.DataFrame):
+    """Yield (identity, rows) for each contiguous segment of a window table, rows in time order.
+
+    `rows` keeps the original index labels of `windows`, so results can be
+    written back by position after `windows.reset_index(drop=True)`.
+    """
+    ordered = windows.sort_values([*IDENTITY, "t_start_s"], kind="stable")
+    yield from ordered.groupby(IDENTITY, sort=True)
+
+
 def extract_windows(recording: pd.DataFrame, fs: float, *, window_s: float = 2.0,
                     step_s: float = 0.5, fog_threshold: float = 0.5) -> pd.DataFrame:
     """Slide fixed-length windows over each contiguous segment and compute features.

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.daphnet import FS, fetch_dataset, load_recording
+from src.daphnet import FS, fetch_dataset, load_all
 from src.features import extract_windows
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +24,7 @@ def main(argv=None) -> Path:
     args = parser.parse_args(argv)
 
     dataset_dir = fetch_dataset(args.raw_dir)
-    recording = pd.concat([load_recording(p) for p in sorted(dataset_dir.glob("S*R*.txt"))], ignore_index=True)
+    recording = load_all(dataset_dir)
     windows = extract_windows(recording, FS, window_s=args.window_s, step_s=args.step_s,
                               fog_threshold=args.fog_threshold)
 
