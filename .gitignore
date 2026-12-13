@@ -26,3 +26,6 @@ models/
 
 # Live demo event database (regenerate with: python -m src.stream.demo)
 data/events.db*
+
+# Caregiver weekly reports (regenerate with: python -m src.agent --report)
+reports/

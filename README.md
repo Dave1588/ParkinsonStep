@@ -10,6 +10,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m src.build_features   # 下載 Daphnet → data/processed/features.csv
 .venv\Scripts\python -m experiments.run_all  # 全部實驗 → results/、models/fog_detector.joblib
 .venv\Scripts\python -m src.stream.demo --subject S01 --speed 10   # 虛擬鞋墊即時 Demo → data/events.db
+.venv\Scripts\python -m src.agent --demo   # 照護者 Agent 回答 5 個示範問題（無 API key 也能跑）
 .venv\Scripts\python -m pytest
 ```
 
@@ -96,3 +97,45 @@ py -3.12 -m venv .venv
 - **出處查證**：所有 DOI 已在 2026-12-14 用 Crossref／DataCite 核對書目資料，卡片內容也已對照 PubMed 摘要；查不到的文獻不收錄。
 - **檢索**（`src.knowledge.KnowledgeBase`）：中文用字元 bigram（去掉含虛字的 bigram，不需要斷詞套件），英文用小寫單字；標題與 tags 權重加倍。分數低於第一名 30% 的卡片視為只碰到不相關的字，不回傳，避免 Agent 引用不相關的卡片。
 - **測試**（`tests/test_knowledge.py`）：7 個照護者問題要求前 3 名都是相關卡片；虛字表、30% 門檻與「居家安全」卡的 tags 是看著這組問題調整的，因此另寫 7 個保留問題（調整完成後才寫、只跑一次、未再修改），全部在第一次執行就把目標卡片排進前 3 名。
+
+## 照護者 Agent `python -m src.agent`
+
+照護者／物理治療師用自然語言提問，Agent 判斷意圖、選工具、取得數字與知識卡，再組成回答。LLM 只負責理解與措辭；數字由工具計算，**出處與醫療免責聲明由程式附上**，不依賴模型輸出。
+
+```bash
+.venv\Scripts\python -m src.agent "這週凍結了幾次？跟上週比呢？"
+.venv\Scripts\python -m src.agent --demo     # 5 個示範問題
+.venv\Scripts\python -m src.agent --report   # 本週週報 → reports/weekly_report_<日期>.md／.pdf（含圖）
+.venv\Scripts\python -m src.agent.simulate   # 重新產生 4 週模擬照護紀錄（可加 --end YYYY-MM-DD、--seed）
+```
+
+**兩種模式**（`src/agent/llm.py`，同一個 adapter 介面，可替換供應商）
+
+| 模式 | 何時 | 怎麼選工具、怎麼回答 |
+|---|---|---|
+| 離線（預設） | 沒有 `GEMINI_API_KEY` | 關鍵字規則選工具（一個問題可觸發多個工具），回答＝工具摘要；統計結果有異常日時，再檢索「何時回診」知識卡給建議 |
+| Gemini | `.env` 有 `GEMINI_API_KEY` | `google-genai` function calling，最多 5 輪多步呼叫；模型名稱由 `GEMINI_MODEL` 設定（空白＝`gemini-2.5-flash`） |
+
+Gemini 呼叫失敗（網路、額度、key 錯誤）時自動改用離線模式回答並註明；工具名稱或參數錯誤會回傳給模型修正，不會中斷。程式本身的錯誤不會被當成 Gemini 失敗而隱藏。
+
+離線規則的限制：只認得「這週／上週／最近四週」（「上上週」會被當成上週）；含「提示」等知識詞的問題一定會檢索知識卡。
+
+**工具**（`src/agent/tools.py`）
+
+| 工具 | 內容 |
+|---|---|
+| `query_events` | 事件明細（時間、情境、持續秒數、是否有提示），可依情境篩選 |
+| `event_stats` | 次數、與前一期比較、平均持續時間、提示比例＋最近四週每日次數圖（PNG，存到 `reports/`） |
+| `distribution` | 時段（清晨／上午／下午／傍晚／夜間）與情境分布；Isolation Forest 找異常日 |
+| `search_knowledge` | 知識卡 TF-IDF 檢索（見上節），回傳卡片全文與出處 |
+| `weekly_report` | 週報 Markdown＋每日次數圖、時段／情境圖＋PDF（matplotlib，嵌入微軟正黑體） |
+
+期間參數：`this_week`（紀錄最後一天往前 7 天）、`last_week`、`last_4_weeks`。
+
+**照護紀錄是模擬資料**（`src/agent/fog_log.py`，`data/events.db` 的 `fog_log` 表；Agent 只讀這張表，不讀即時 Demo 寫入的 `cues`／`windows`）：虛擬鞋墊 Demo 以倍速重播數分鐘資料，無法形成一週的日期與時段，Daphnet 也沒有情境標註，因此以固定 seed 產生 4 週事件：每天 Poisson(5) 次、清晨與傍晚較多（藥效消退時段）、情境依知識卡 02 的誘因、持續時間對數常態（中位數約 5 秒）、76.4% 有提示（實驗中事件層級偵測率），並在最後一週放一天異常日（Poisson(14) 次、持續較久）。所有回答與週報都標明為模擬資料。
+
+**異常日**：以最近 28 天的每日（次數、平均持續秒數）訓練 Isolation Forest，異常分數 ≥ 0.7（Liu et al., 2008：接近 1 為明確異常，約 0.5 表示沒有明顯異常；sklearn 預設的 0.5 在 28 天的小樣本中會標出普通的日子）且次數或持續時間高於中位數才列為異常日；紀錄少於 14 天時不判斷。
+
+**免責聲明**：問題含醫療詞（藥、醫、回診、治療、復健、症狀、跌倒、病），引用了 `medical: yes` 的知識卡，或產生週報時，回答末尾附「不能取代醫師或物理治療師的專業判斷」。
+
+**測試**：`tests/test_agent_tools.py`（工具計算）、`tests/test_caregiver_agent.py`（離線模式 5 個示範問題選對工具、附出處與免責）、`tests/test_llm_adapter.py`（有無 key 的切換；以假的 Gemini client 測 function calling 迴圈與失敗退回）、`tests/test_weekly_report.py`（週報內容、圖與 PDF）。
