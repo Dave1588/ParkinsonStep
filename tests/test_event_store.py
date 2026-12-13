@@ -30,7 +30,7 @@ def test_each_cue_is_an_event_with_its_latency_and_how_long_the_alarm_lasted(sto
         store.record(session, d)
 
     cues = store.cues(session)
-    assert cues["t_s"].tolist() == [2.5, 4.5]
+    assert cues["t_end_s"].tolist() == [2.5, 4.5]
     assert cues["alarm_until_t_s"].tolist() == [3.5, 4.5]
     assert cues["latency_ms"].tolist() == pytest.approx([30.0, 50.0])
     assert cues["smoothed"].tolist() == pytest.approx([0.6, 0.8])

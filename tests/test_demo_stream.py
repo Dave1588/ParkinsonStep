@@ -1,7 +1,5 @@
 """End to end: virtual insole -> bus -> live detector -> cue -> event database."""
 
-import socket
-
 import pandas as pd
 import pytest
 
@@ -9,16 +7,10 @@ from src.daphnet import FS
 from src.features import FEATURE_COLUMNS
 from src.stream.demo import run_demo
 from src.stream.store import EventStore
-from tests.test_live_detector import FreezeIndexProbability, alternating_gait
+from tests.stream_helpers import FreezeIndexProbability, alternating_gait, free_port
 
 BUNDLE = {"model": FreezeIndexProbability(), "feature_columns": FEATURE_COLUMNS, "fs": FS,
           "window_s": 2.0, "step_s": 0.5, "threshold": 0.5, "smoothing_windows": 4}
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
 
 
 @pytest.mark.parametrize("force_queue", [False, True], ids=["mqtt", "queue"])

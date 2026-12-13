@@ -15,21 +15,7 @@ from src.detection import alarms_from_probabilities
 from src.features import FEATURE_COLUMNS, extract_windows, window_features
 from src.stream.insole import samples_from_recording
 from src.stream.live import LiveDetector
-
-
-def recording(n_samples, *, subject="S01", run=1, segment=1, seed=0, t0_ms=0):
-    rng = np.random.default_rng(seed)
-    t = np.arange(n_samples)
-    return pd.DataFrame({
-        "subject": subject,
-        "run": run,
-        "segment": segment,
-        "time_ms": t0_ms + t * 1000 // FS,
-        "ankle_fwd": np.sin(2 * np.pi * 1.5 * t / FS) * 300 + rng.normal(0, 50, n_samples),
-        "ankle_vert": np.sin(2 * np.pi * 5.0 * t / FS) * 200 + 1000 + rng.normal(0, 50, n_samples),
-        "ankle_lat": rng.normal(0, 80, n_samples),
-        "fog": np.zeros(n_samples, bool),
-    })
+from tests.stream_helpers import FreezeIndexProbability, alternating_gait, recording
 
 
 def test_features_of_one_window_match_the_offline_window_table():
@@ -41,26 +27,6 @@ def test_features_of_one_window_match_the_offline_window_table():
         live = window_features(samples, FS)
         assert list(live) == FEATURE_COLUMNS
         assert [live[c] for c in FEATURE_COLUMNS] == pytest.approx(row[FEATURE_COLUMNS].tolist(), rel=1e-9)
-
-
-class FreezeIndexProbability:
-    """Stand-in model: probability rises with the vertical Freeze Index."""
-
-    def predict_proba(self, X: pd.DataFrame) -> np.ndarray:
-        fi = X["freeze_index_vert"].to_numpy(dtype=float)
-        p = fi / (1.0 + fi)
-        return np.column_stack([1.0 - p, p])
-
-
-def alternating_gait(n_samples, *, segment=1, run=1, period_s=3.0, seed=0):
-    """Walking (1.5 Hz) and trembling (5 Hz) take turns every `period_s`, so alarms toggle."""
-    rec = recording(n_samples, segment=segment, run=run, seed=seed)
-    t = np.arange(n_samples) / FS
-    trembling = (t // period_s) % 2 == 1
-    freq = np.where(trembling, 5.0, 1.5)
-    rec["ankle_vert"] = 300 * np.sin(2 * np.pi * freq * t) + np.random.default_rng(seed).normal(0, 30, n_samples)
-    rec["fog"] = trembling
-    return rec
 
 
 def live_decisions(rec, *, threshold=0.5, smoothing=4):
@@ -97,16 +63,20 @@ def test_decision_is_stamped_with_the_window_end_and_its_true_freezing_fraction(
     assert [d.fog_fraction for d in decisions] == pytest.approx(offline["fog_fraction"].tolist())
 
 
-def test_a_cue_fires_once_when_an_alarm_starts_and_not_again_while_it_lasts():
+def test_a_cue_fires_once_at_the_start_of_each_offline_alarm_episode():
     rec = pd.concat([alternating_gait(20 * FS, segment=1), alternating_gait(15 * FS, segment=2, seed=1)],
                     ignore_index=True)
-    decisions = live_decisions(rec)
-    previous = {}
-    for d in decisions:
-        was_on = previous.get(d.segment, False)
-        assert d.cue == (d.alarm and not was_on)
-        previous[d.segment] = d.alarm
-    assert sum(d.cue for d in decisions) >= 2
+    offline = extract_windows(rec, FS, window_s=2.0, step_s=0.5)
+    probabilities = FreezeIndexProbability().predict_proba(offline[FEATURE_COLUMNS])[:, 1]
+    alarms = alarms_from_probabilities(offline, probabilities, threshold=0.5, smoothing=4)
+    starts_segment = offline["segment"].ne(offline["segment"].shift()).to_numpy()
+    previous_alarm = np.concatenate([[0], alarms[:-1]])
+    expected_onsets = np.flatnonzero(alarms.astype(bool) & (starts_segment | (previous_alarm == 0)))
+
+    cues = [i for i, d in enumerate(live_decisions(rec)) if d.cue]
+
+    assert cues == expected_onsets.tolist()
+    assert len(cues) >= 2
 
 
 def test_smoothing_restarts_when_a_new_segment_begins():
@@ -119,3 +89,13 @@ def test_smoothing_restarts_when_a_new_segment_begins():
     first_of_segment_2 = next(d for d in decisions if d.segment == 2)
     assert decisions[decisions.index(first_of_segment_2) - 1].alarm
     assert not first_of_segment_2.alarm
+
+
+def test_a_gap_in_the_samples_restarts_the_window_like_a_new_segment():
+    # A lost MQTT packet must not stitch the samples on both sides into one window.
+    rec = alternating_gait(6 * FS)
+    with_gap = rec.drop(index=range(3 * FS, 3 * FS + 8)).reset_index(drop=True)
+    decisions = live_decisions(with_gap)
+    # 3 s before the gap -> 3 windows; 2.875 s after it -> 2 windows (offline treats it as its own segment)
+    assert len(decisions) == 3 + 2
+    assert [d.t_end_s for d in decisions][3] == pytest.approx(3 * FS / FS + 8 / FS + 2.0, abs=1 / FS)

@@ -6,7 +6,7 @@ Tables
 - cues:     one row per cue, i.e. per alarm episode: when it fired, its latency,
             until when the alarm lasted, and whether it touched real freezing
             (False = a false alarm under docs/adr/0002-evaluation-protocol.md).
-Times `t_s`/`t_end_s` are on the recording clock; `*_at` are local wall-clock ISO-8601.
+`t_end_s` (end of the window that decided) is on the recording clock; `*_at` are local wall-clock ISO-8601.
 """
 
 import sqlite3
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS cues (
     subject TEXT NOT NULL,
     run INTEGER NOT NULL,
     segment INTEGER NOT NULL,
-    t_s REAL NOT NULL,
+    t_end_s REAL NOT NULL,
     occurred_at TEXT NOT NULL,
     smoothed REAL NOT NULL,
     latency_ms REAL NOT NULL,
@@ -80,7 +80,6 @@ class EventStore:
         self._db.execute("PRAGMA synchronous=NORMAL")
         self._db.executescript(_SCHEMA)
         self._lock = threading.Lock()
-        self._open_cue: dict[int, int] = {}  # session -> id of the cue whose alarm is still on
 
     def start_session(self, subject: str, *, speed: float, transport: str, cue_mode: str) -> int:
         with self._lock, self._db:
@@ -90,6 +89,7 @@ class EventStore:
             return cursor.lastrowid
 
     def record(self, session_id: int, d: Decision) -> None:
+        """Store one window verdict; a cue opens an event, later alarm windows extend it."""
         latency_ms = d.latency_s * 1000.0
         touched_fog = d.fog_fraction > 0
         with self._lock, self._db:
@@ -99,18 +99,19 @@ class EventStore:
                  int(d.alarm), d.fog_fraction, latency_ms))
             if d.cue:
                 cursor = self._db.execute(
-                    "INSERT INTO cues (session_id, subject, run, segment, t_s, occurred_at, smoothed, latency_ms,"
+                    "INSERT INTO cues (session_id, subject, run, segment, t_end_s, occurred_at, smoothed, latency_ms,"
                     " cue_mode, alarm_until_t_s, touched_fog)"
                     " SELECT ?, ?, ?, ?, ?, ?, ?, ?, cue_mode, ?, ? FROM sessions WHERE id = ?",
                     (session_id, d.subject, d.run, d.segment, d.t_end_s, _wall(d.decided_at), d.smoothed,
                      latency_ms, d.t_end_s, int(touched_fog), session_id))
-                self._open_cue[session_id] = cursor.lastrowid
-            elif d.alarm and session_id in self._open_cue:
+                if cursor.rowcount == 0:
+                    raise ValueError(f"no session {session_id}; call start_session first")
+            elif d.alarm:
+                # The detector opens every alarm with a cue, so this window belongs to the latest cue.
                 self._db.execute(
-                    "UPDATE cues SET alarm_until_t_s = ?, touched_fog = MAX(touched_fog, ?) WHERE id = ?",
-                    (d.t_end_s, int(touched_fog), self._open_cue[session_id]))
-            elif not d.alarm:
-                self._open_cue.pop(session_id, None)
+                    "UPDATE cues SET alarm_until_t_s = ?, touched_fog = MAX(touched_fog, ?)"
+                    " WHERE id = (SELECT MAX(id) FROM cues WHERE session_id = ?)",
+                    (d.t_end_s, int(touched_fog), session_id))
 
     def end_session(self, session_id: int) -> dict:
         """Close the session and store its latency summary; returns the summary."""
@@ -118,16 +119,15 @@ class EventStore:
             latencies = np.array([row[0] for row in self._db.execute(
                 "SELECT latency_ms FROM windows WHERE session_id = ?", (session_id,))])
             n_cues = self._db.execute("SELECT COUNT(*) FROM cues WHERE session_id = ?", (session_id,)).fetchone()[0]
+            # Percentiles use numpy's default linear interpolation.
             p50, p95, peak = (np.percentile(latencies, [50, 95, 100]).tolist() if len(latencies)
                               else (None, None, None))
             summary = {"n_windows": len(latencies), "n_cues": n_cues,
                        "latency_p50_ms": p50, "latency_p95_ms": p95, "latency_max_ms": peak}
+            assignments = ", ".join(f"{column} = :{column}" for column in summary)
             with self._db:
-                self._db.execute(
-                    "UPDATE sessions SET ended_at = ?, n_windows = ?, n_cues = ?, latency_p50_ms = ?,"
-                    " latency_p95_ms = ?, latency_max_ms = ? WHERE id = ?",
-                    (_wall(), *summary.values(), session_id))
-            self._open_cue.pop(session_id, None)
+                self._db.execute(f"UPDATE sessions SET ended_at = :ended_at, {assignments} WHERE id = :id",
+                                 {**summary, "ended_at": _wall(), "id": session_id})
         return summary
 
     def _read(self, table: str, session_id: int | None, order: str) -> pd.DataFrame:
@@ -150,7 +150,8 @@ class EventStore:
             return pd.read_sql_query("SELECT * FROM sessions ORDER BY id", self._db)
 
     def close(self) -> None:
-        self._db.close()
+        with self._lock:
+            self._db.close()
 
     def __enter__(self):
         return self

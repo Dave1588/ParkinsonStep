@@ -11,12 +11,7 @@ import threading
 import pytest
 
 from src.stream.bus import open_bus
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+from tests.stream_helpers import free_port
 
 
 def collect(bus, n):

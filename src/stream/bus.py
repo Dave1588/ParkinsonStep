@@ -38,8 +38,8 @@ class QueueBus:
         self._thread = threading.Thread(target=deliver, name="queue-bus", daemon=True)
         self._thread.start()
 
-    def publish(self, payload: bytes) -> None:
-        self._queue.put(payload)
+    def publish(self, payload: bytes, *, reliable: bool = False) -> None:
+        self._queue.put(payload)  # nothing is lost in-process
 
     def close(self) -> None:
         """Deliver what is already queued, then stop."""
@@ -108,18 +108,22 @@ def _connected_client(host: str, port: int, name: str) -> mqtt.Client:
     client.connect(host, port)
     client.loop_start()
     if not connected.wait(_TIMEOUT_S):
+        client.disconnect()
         client.loop_stop()
         raise ConnectionError(f"MQTT broker at {host}:{port} did not accept {name}")
     return client
 
 
 class MqttBus:
-    """Publisher and subscriber clients on one topic (QoS 0: a late IMU packet is no use anyway)."""
+    """Publisher and subscriber clients on one topic.
+
+    IMU packets go at QoS 0 (a late packet is no use; the detector restarts its
+    window at a gap); `reliable` messages such as the end-of-stream marker at QoS 1.
+    """
 
     kind = "mqtt"
 
-    def __init__(self, host: str, port: int, *, embedded_broker: bool, topic: str = TOPIC):
-        self._topic = topic
+    def __init__(self, host: str, port: int, *, embedded_broker: bool):
         self._broker = _EmbeddedBroker(host, port) if embedded_broker else None
         self._clients: list[mqtt.Client] = []
         try:
@@ -129,7 +133,7 @@ class MqttBus:
             self.close()
             raise
 
-    def _add_client(self, host, port, name) -> mqtt.Client:
+    def _add_client(self, host: str, port: int, name: str) -> mqtt.Client:
         client = _connected_client(host, port, name)
         self._clients.append(client)
         return client
@@ -138,12 +142,12 @@ class MqttBus:
         subscribed = threading.Event()
         self._subscriber.on_subscribe = lambda *args: subscribed.set()
         self._subscriber.on_message = lambda client, userdata, message: handler(message.payload)
-        self._subscriber.subscribe(self._topic, qos=0)
+        self._subscriber.subscribe(TOPIC, qos=1)
         if not subscribed.wait(_TIMEOUT_S):
             raise ConnectionError("MQTT subscription was not acknowledged")
 
-    def publish(self, payload: bytes) -> None:
-        self._publisher.publish(self._topic, payload, qos=0)
+    def publish(self, payload: bytes, *, reliable: bool = False) -> None:
+        self._publisher.publish(TOPIC, payload, qos=1 if reliable else 0)
 
     def close(self) -> None:
         for client in self._clients:

@@ -21,9 +21,8 @@ def samples_from_recording(recording: pd.DataFrame) -> Iterator[Sample]:
 
 
 def replay(samples: Iterable[Sample], publish: Callable[[list[Sample]], None], *, fs: float,
-           speed: float = 1.0, packet_size: int = PACKET_SIZE,
-           clock: Callable[[], float] = time.time, sleep: Callable[[float], None] = time.sleep) -> int:
-    """Publish `samples` in packets at `fs * speed` samples per second; returns the number sent.
+           speed: float = 1.0, packet_size: int = PACKET_SIZE) -> None:
+    """Publish `samples` in packets at `fs * speed` samples per second.
 
     Sample i counts as measured at start + (i + 1) / (fs * speed), and each is
     stamped with that time as `sensed_at`. A packet goes out once its last
@@ -33,15 +32,15 @@ def replay(samples: Iterable[Sample], publish: Callable[[list[Sample]], None], *
     if speed <= 0 or packet_size < 1:
         raise ValueError("speed must be > 0 and packet_size >= 1")
     period = 1.0 / (fs * speed)
-    start = clock()
+    start = time.time()
     packet: list[Sample] = []
     sent = 0
 
     def flush():
         nonlocal sent
         due = start + (sent + len(packet)) * period
-        if (wait := due - clock()) > 0:
-            sleep(wait)
+        if (wait := due - time.time()) > 0:
+            time.sleep(wait)
         last = len(packet) - 1
         publish([dataclasses.replace(s, sensed_at=due - (last - j) * period) for j, s in enumerate(packet)])
         sent += len(packet)
@@ -53,4 +52,3 @@ def replay(samples: Iterable[Sample], publish: Callable[[list[Sample]], None], *
             flush()
     if packet:
         flush()
-    return sent

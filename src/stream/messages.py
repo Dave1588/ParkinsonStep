@@ -46,8 +46,10 @@ class Decision:
 
 
 def encode_packet(samples: list[Sample]) -> bytes:
+    """JSON payload of one bus message; an empty list marks the end of the stream."""
     return json.dumps([asdict(s) for s in samples], separators=(",", ":")).encode()
 
 
 def decode_packet(payload: bytes) -> list[Sample]:
+    """Inverse of `encode_packet`."""
     return [Sample(**{**d, "acc": tuple(d["acc"])}) for d in json.loads(payload)]

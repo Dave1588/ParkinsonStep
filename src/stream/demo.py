@@ -7,9 +7,11 @@ Needs data/raw (python -m src.build_features) and models/fog_detector.joblib
 """
 
 import argparse
+import dataclasses
 import logging
 import sys
 import threading
+import time
 from pathlib import Path
 from typing import Callable
 
@@ -18,7 +20,7 @@ import pandas as pd
 
 from src.daphnet import load_recording
 from src.stream.bus import open_bus
-from src.stream.cues import CUE_MODES, cue_text
+from src.stream.cues import CUE_MODES, check_cue_mode, cue_text
 from src.stream.insole import PACKET_SIZE, replay, samples_from_recording
 from src.stream.live import LiveDetector
 from src.stream.messages import decode_packet, encode_packet
@@ -29,6 +31,9 @@ DATASET_DIR = ROOT / "data" / "raw" / "dataset_fog_release" / "dataset"
 MODEL_PATH = ROOT / "models" / "fog_detector.joblib"
 DB_PATH = ROOT / "data" / "events.db"
 LATENCY_BUDGET_MS = 1000.0
+# Above this the detector (one window ~10 ms) can fall behind and windows queue,
+# so measured latency reflects the replay speed, not the system at 1x.
+MAX_REALISTIC_SPEED = 20.0
 _DRAIN_TIMEOUT_S = 30.0
 
 log = logging.getLogger(__name__)
@@ -40,10 +45,10 @@ def run_demo(recording: pd.DataFrame, bundle: dict, *, store: EventStore, speed:
              announce: Callable[[str], None] = print) -> dict:
     """Stream `recording` through the bus into the live detector; returns the session summary.
 
-    Every window verdict goes to `store`; each cue is announced and stored as an event.
+    Every window verdict goes to `store`; each cue is announced and stored as an
+    event. A cue's latency runs to the moment it was announced (detect -> cue).
     """
-    if cue_mode not in CUE_MODES:
-        raise ValueError(f"unknown cue mode {cue_mode!r}; choose from {CUE_MODES}")
+    check_cue_mode(cue_mode)
     detector = LiveDetector.from_bundle(bundle)
     subject = str(recording["subject"].iloc[0])
     finished = threading.Event()
@@ -54,6 +59,8 @@ def run_demo(recording: pd.DataFrame, bundle: dict, *, store: EventStore, speed:
         session = store.start_session(subject, speed=speed, transport=transport, cue_mode=cue_mode)
 
         def on_packet(payload: bytes) -> None:
+            if finished.is_set():  # after an error or the end marker, ignore stragglers
+                return
             try:
                 samples = decode_packet(payload)
                 if not samples:  # end of stream
@@ -65,25 +72,30 @@ def run_demo(recording: pd.DataFrame, bundle: dict, *, store: EventStore, speed:
                         continue
                     if decision.cue:
                         announce(cue_text(decision, cue_mode))
+                        decision = dataclasses.replace(decision, decided_at=time.time())
                     store.record(session, decision)
             except BaseException as error:  # surface it on the main thread instead of losing it in the bus
                 errors.append(error)
                 finished.set()
 
-        bus.subscribe(on_packet)
-        replay(samples_from_recording(recording), lambda packet: bus.publish(encode_packet(packet)),
-               fs=bundle["fs"], speed=speed, packet_size=packet_size)
-        bus.publish(encode_packet([]))
-        if not finished.wait(_DRAIN_TIMEOUT_S):
-            errors.append(TimeoutError("the detector did not receive the end of the stream"))
+        try:
+            bus.subscribe(on_packet)
+            replay(samples_from_recording(recording), lambda packet: bus.publish(encode_packet(packet)),
+                   fs=bundle["fs"], speed=speed, packet_size=packet_size)
+            bus.publish(encode_packet([]), reliable=True)
+            if not finished.wait(_DRAIN_TIMEOUT_S):
+                errors.append(TimeoutError("the detector did not receive the end of the stream"))
+        finally:
+            finished.set()
+            summary = store.end_session(session)
 
-    summary = store.end_session(session)
     if errors:
         raise errors[0]
     return {"session_id": session, "subject": subject, "transport": transport, **summary}
 
 
 def load_subject(subject: str, dataset_dir: Path = DATASET_DIR) -> pd.DataFrame:
+    """All runs of one subject, concatenated in run order."""
     paths = sorted(Path(dataset_dir).glob(f"{subject}R*.txt"))
     if not paths:
         raise SystemExit(f"no recordings for {subject} in {dataset_dir}; run: python -m src.build_features")
@@ -117,6 +129,9 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    if args.speed > MAX_REALISTIC_SPEED:
+        print(f"注意：超過 {MAX_REALISTIC_SPEED:g} 倍速時視窗會排隊等待推論，量到的延遲反映的是倍速，"
+              "不是 1 倍速下的系統表現。")
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
     if not MODEL_PATH.exists():
         raise SystemExit(f"{MODEL_PATH} not found; run: python -m experiments.run_all")

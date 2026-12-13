@@ -76,28 +76,31 @@ def window_features(samples: np.ndarray, fs: float) -> dict[str, float]:
     what the live insole uses, one window at a time.
     """
     samples = np.asarray(samples, dtype=float)
-    channels = {suffix: samples[None, :, i] for i, suffix in enumerate(CHANNELS.values())}
-    channels["mag"] = np.sqrt(sum(axis_window ** 2 for axis_window in channels.values()))
-    features = {}
-    for suffix, channel_window in channels.items():
-        features.update(_channel_features(channel_window, fs, suffix))
+    features = _all_channel_features({suffix: samples[None, :, i] for i, suffix in enumerate(CHANNELS.values())}, fs)
     return {column: float(features[column][0]) for column in FEATURE_COLUMNS}
+
+
+def _all_channel_features(axes: dict[str, np.ndarray], fs: float) -> dict[str, np.ndarray]:
+    """Features of the three axes plus their vector magnitude; each array is (n_windows, window_len)."""
+    channels = {**axes, "mag": np.sqrt(sum(axis_windows ** 2 for axis_windows in axes.values()))}
+    features = {}
+    for suffix, channel_windows in channels.items():
+        features.update(_channel_features(channel_windows, fs, suffix))
+    return features
 
 
 def _segment_windows(seg: pd.DataFrame, fs: float, size: int, step: int, fog_threshold: float) -> pd.DataFrame:
     def windowed(values):
         return sliding_window_view(np.asarray(values, dtype=float), size)[::step]
 
-    channels = {suffix: windowed(seg[axis]) for axis, suffix in CHANNELS.items()}
-    channels["mag"] = np.sqrt(sum(axis_windows ** 2 for axis_windows in channels.values()))
+    features = _all_channel_features({suffix: windowed(seg[axis]) for axis, suffix in CHANNELS.items()}, fs)
     fog_fraction = windowed(seg["fog"]).mean(axis=1)
 
     out = {key: seg[key].iloc[0] for key in IDENTITY}
     out["t_start_s"] = seg["time_ms"].to_numpy()[: len(fog_fraction) * step : step] / 1000.0
     out["fog_fraction"] = fog_fraction
     out["label"] = (fog_fraction >= fog_threshold).astype(int)
-    for suffix, channel_windows in channels.items():
-        out.update(_channel_features(channel_windows, fs, suffix))
+    out.update(features)
     return pd.DataFrame(out, columns=COLUMNS)
 
 
