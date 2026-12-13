@@ -32,6 +32,7 @@ py -3.12 -m venv .venv
 | `fog_fraction`, `label` | 凍結樣本比例；`label = fog_fraction ≥ 0.5`（見 `docs/adr/0001-window-labelling.md`） |
 | `{mean,std,kurtosis}_{ch}` | 統計量 |
 | `power_loco_{ch}`, `power_freeze_{ch}` | 0.5–3 Hz、3–8 Hz 頻帶功率 |
+| `power_total_{ch}` | 0.5–8 Hz 總功率（區分靜止站立與凍結，Bächlin et al., 2010） |
 | `freeze_index_{ch}` | Freeze Index（Moore et al., 2008）= 3–8 Hz 功率 ÷ 0.5–3 Hz 功率 |
 
 `{ch}` 為 `fwd`（前後）、`vert`（垂直）、`lat`（左右）、`mag`（三軸向量長度）。加速度單位為 mg（資料原始單位）。

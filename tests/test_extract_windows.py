@@ -3,9 +3,8 @@
 import numpy as np
 import pandas as pd
 
+from src.daphnet import FS, IDENTITY
 from src.features import extract_windows
-
-FS = 64
 
 
 def recording(n_samples, *, subject="S01", run=1, segment=1, fog=None, vert=None, t0_ms=0):
@@ -39,7 +38,7 @@ def test_windows_never_span_a_segment_or_run_boundary():
     ])
     windows = extract_windows(pieces, FS, window_s=2, step_s=0.5)
     assert len(windows) == 8
-    assert windows.groupby(["subject", "run", "segment"]).size().tolist() == [2, 2, 2, 2]
+    assert windows.groupby(IDENTITY).size().tolist() == [2, 2, 2, 2]
 
 
 def test_window_is_fog_when_at_least_half_its_samples_are_freezing():
@@ -70,5 +69,20 @@ def test_features_are_finite_even_for_a_motionless_sensor():
     still = recording(128, vert=np.full(128, 1000.0))
     still[["ankle_fwd", "ankle_lat"]] = 0.0
     windows = extract_windows(still, FS, window_s=2, step_s=0.5)
-    features = windows.drop(columns=["subject", "run", "segment"])
+    features = windows.drop(columns=IDENTITY)
     assert np.isfinite(features.to_numpy(float)).all()
+
+
+def test_standing_still_has_far_less_total_power_than_walking():
+    # The Freeze Index alone cannot tell standing from freezing; total
+    # 0.5-8 Hz power is the gate the Moore/Bächlin rule uses for that.
+    still = recording(128, vert=np.full(128, 1000.0))
+    still[["ankle_fwd", "ankle_lat"]] = 0.0
+    power = lambda rec: extract_windows(rec, FS, window_s=2, step_s=0.5)["power_total_vert"].item()
+    assert power(still) < 1e-6 < power(recording(128))
+
+
+def test_too_short_recording_gives_empty_table_with_the_usual_columns():
+    windows = extract_windows(recording(100), FS, window_s=2, step_s=0.5)
+    assert windows.empty
+    assert {"subject", "t_start_s", "label", "freeze_index_vert"} <= set(windows.columns)

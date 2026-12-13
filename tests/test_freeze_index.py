@@ -4,10 +4,10 @@ divided by power in the 0.5-3 Hz locomotor band."""
 import numpy as np
 import pytest
 
+from src.daphnet import FS
 from src.features import freeze_index
 
-FS = 64
-T = np.arange(2 * FS) / FS  # one 2-second window
+T =np.arange(2 * FS) / FS  # one 2-second window
 
 
 def sine(freq_hz, amplitude=1.0):

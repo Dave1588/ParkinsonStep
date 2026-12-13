@@ -24,8 +24,8 @@ def main(argv=None) -> Path:
     args = parser.parse_args(argv)
 
     dataset_dir = fetch_dataset(args.raw_dir)
-    rec = pd.concat([load_recording(p) for p in sorted(dataset_dir.glob("S*R*.txt"))], ignore_index=True)
-    windows = extract_windows(rec, FS, window_s=args.window_s, step_s=args.step_s,
+    recording = pd.concat([load_recording(p) for p in sorted(dataset_dir.glob("S*R*.txt"))], ignore_index=True)
+    windows = extract_windows(recording, FS, window_s=args.window_s, step_s=args.step_s,
                               fog_threshold=args.fog_threshold)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)

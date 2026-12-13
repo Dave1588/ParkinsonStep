@@ -6,6 +6,7 @@ License: CC BY 4.0. Cite Bächlin et al., IEEE TITB 14(2), 2010, pp. 436-446.
 
 import hashlib
 import re
+import shutil
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -15,43 +16,50 @@ import pandas as pd
 URL = "https://archive.ics.uci.edu/static/public/245/daphnet+freezing+of+gait.zip"
 SHA256 = "27c6173b3acee75a69284903756b9011a00766c1bbb743c37fc884c5dbc39399"
 FS = 64  # Hz
-_DATASET_SUBDIR = Path("dataset_fog_release") / "dataset"
-
-
-def fetch_dataset(dest: Path, *, url: str = URL, sha256: str = SHA256) -> Path:
-    """Download and unpack the Daphnet archive into `dest`; return the recordings folder.
-
-    Skips the download when recordings are already there. Raises ValueError,
-    leaving nothing unpacked, if the archive does not match `sha256`.
-    """
-    dest = Path(dest)
-    dataset_dir = dest / _DATASET_SUBDIR
-    if any(dataset_dir.glob("S*R*.txt")):
-        return dataset_dir
-
-    dest.mkdir(parents=True, exist_ok=True)
-    archive = dest / "daphnet.zip"
-    urllib.request.urlretrieve(url, archive)
-    actual = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if actual != sha256:
-        archive.unlink()
-        raise ValueError(f"Daphnet archive checksum mismatch: expected {sha256}, got {actual}")
-
-    with zipfile.ZipFile(archive) as zf:
-        root = dest.resolve()
-        for name in zf.namelist():  # refuse entries that would escape dest
-            if not (root / name).resolve().is_relative_to(root):
-                raise ValueError(f"Unsafe path in archive: {name}")
-        zf.extractall(dest)
-    archive.unlink()
-    return dataset_dir
 
 ANKLE_AXES = ["ankle_fwd", "ankle_vert", "ankle_lat"]
+IDENTITY = ["subject", "run", "segment"]  # identifies one contiguous stretch of samples
+
 _COLUMNS = ["time_ms", *ANKLE_AXES,
             "thigh_fwd", "thigh_vert", "thigh_lat",
             "trunk_fwd", "trunk_vert", "trunk_lat", "annotation"]
 _NOT_IN_EXPERIMENT, _FREEZE = 0, 2
 _FILE_NAME = re.compile(r"(S\d{2})R(\d{2})")
+_ARCHIVE_ROOT = "dataset_fog_release"
+_DATASET_SUBDIR = Path(_ARCHIVE_ROOT) / "dataset"
+_COMPLETE_MARKER = ".complete"
+
+
+def fetch_dataset(dest: Path, *, url: str = URL, sha256: str = SHA256) -> Path:
+    """Download and unpack the Daphnet archive into `dest`; return the recordings folder.
+
+    Skips the download when a previous unpack finished. Raises ValueError,
+    leaving nothing behind, if the archive fails its checksum or holds a path
+    that would escape `dest`.
+    """
+    dest = Path(dest)
+    dataset_dir = dest / _DATASET_SUBDIR
+    if (dest / _COMPLETE_MARKER).exists():
+        return dataset_dir
+
+    shutil.rmtree(dest / _ARCHIVE_ROOT, ignore_errors=True)  # leftovers of an interrupted unpack
+    dest.mkdir(parents=True, exist_ok=True)
+    archive = dest / "daphnet.zip"
+    try:
+        urllib.request.urlretrieve(url, archive)
+        actual = hashlib.sha256(archive.read_bytes()).hexdigest()
+        if actual != sha256:
+            raise ValueError(f"Daphnet archive checksum mismatch: expected {sha256}, got {actual}")
+        with zipfile.ZipFile(archive) as zf:
+            root = dest.resolve()
+            for name in zf.namelist():
+                if not (root / name).resolve().is_relative_to(root):
+                    raise ValueError(f"Unsafe path in archive: {name}")
+            zf.extractall(dest)
+    finally:
+        archive.unlink(missing_ok=True)
+    (dest / _COMPLETE_MARKER).touch()
+    return dataset_dir
 
 
 def load_recording(path: Path) -> pd.DataFrame:

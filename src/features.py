@@ -5,13 +5,19 @@ import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 from scipy.stats import kurtosis
 
+from src.daphnet import ANKLE_AXES, IDENTITY
+
 LOCOMOTOR_BAND = (0.5, 3.0)  # Hz, normal walking rhythm
 FREEZE_BAND = (3.0, 8.0)  # Hz, trembling during freezing of gait
-_EPS = 1e-12
+_DIVISION_EPS = 1e-12  # keeps the Freeze Index finite when there is no locomotor power
+_MOTIONLESS_STD = 1e-9  # below this a window is treated as perfectly still
 
-# Source column -> feature-name suffix; "mag" is the vector magnitude of all three.
-CHANNELS = {"ankle_fwd": "fwd", "ankle_vert": "vert", "ankle_lat": "lat"}
-_GROUP = ["subject", "run", "segment"]
+# Source column -> feature-name suffix ("ankle_vert" -> "vert"); "mag" is the
+# vector magnitude of all three axes.
+CHANNELS = {axis: axis.removeprefix("ankle_") for axis in ANKLE_AXES}
+_STATS = ["mean", "std", "kurtosis", "power_loco", "power_freeze", "power_total", "freeze_index"]
+FEATURE_COLUMNS = [f"{stat}_{suffix}" for suffix in [*CHANNELS.values(), "mag"] for stat in _STATS]
+COLUMNS = [*IDENTITY, "t_start_s", "fog_fraction", "label", *FEATURE_COLUMNS]
 
 
 def _power_spectrum(x: np.ndarray, fs: float) -> tuple[np.ndarray, np.ndarray]:
@@ -34,10 +40,13 @@ def _band_powers(x: np.ndarray, fs: float) -> tuple[np.ndarray, np.ndarray]:
     return power[..., loco].sum(axis=-1), power[..., freeze].sum(axis=-1)
 
 
+def _freeze_ratio(loco, freeze):
+    return freeze / (loco + _DIVISION_EPS)
+
+
 def freeze_index(signal: np.ndarray, fs: float) -> float:
     """Freeze Index (Moore et al., 2008): freeze-band power / locomotor-band power."""
-    loco, freeze = _band_powers(signal, fs)
-    return float(freeze / (loco + _EPS))
+    return float(_freeze_ratio(*_band_powers(signal, fs)))
 
 
 def _channel_features(windows: np.ndarray, fs: float, suffix: str) -> dict[str, np.ndarray]:
@@ -46,7 +55,7 @@ def _channel_features(windows: np.ndarray, fs: float, suffix: str) -> dict[str, 
     std = windows.std(axis=1)
     # A motionless window has undefined kurtosis; treat it as no tailedness (0).
     kurt = np.zeros(len(windows))
-    moving = std > 1e-9
+    moving = std > _MOTIONLESS_STD
     kurt[moving] = kurtosis(windows[moving], axis=1)
     return {
         f"mean_{suffix}": windows.mean(axis=1),
@@ -54,7 +63,9 @@ def _channel_features(windows: np.ndarray, fs: float, suffix: str) -> dict[str, 
         f"kurtosis_{suffix}": kurt,
         f"power_loco_{suffix}": loco,
         f"power_freeze_{suffix}": freeze,
-        f"freeze_index_{suffix}": freeze / (loco + _EPS),
+        # 0.5-8 Hz: separates standing still from freezing (Bächlin et al., 2010).
+        f"power_total_{suffix}": loco + freeze,
+        f"freeze_index_{suffix}": _freeze_ratio(loco, freeze),
     }
 
 
@@ -62,36 +73,33 @@ def _segment_windows(seg: pd.DataFrame, fs: float, size: int, step: int, fog_thr
     def windowed(values):
         return sliding_window_view(np.asarray(values, dtype=float), size)[::step]
 
-    axes = {suffix: windowed(seg[col]) for col, suffix in CHANNELS.items()}
-    axes["mag"] = np.sqrt(sum(w ** 2 for w in axes.values()))
+    channels = {suffix: windowed(seg[axis]) for axis, suffix in CHANNELS.items()}
+    channels["mag"] = np.sqrt(sum(axis_windows ** 2 for axis_windows in channels.values()))
     fog_fraction = windowed(seg["fog"]).mean(axis=1)
 
-    out = {
-        "subject": seg["subject"].iloc[0],
-        "run": seg["run"].iloc[0],
-        "segment": seg["segment"].iloc[0],
-        "t_start_s": seg["time_ms"].to_numpy()[: len(fog_fraction) * step : step] / 1000.0,
-        "fog_fraction": fog_fraction,
-        "label": (fog_fraction >= fog_threshold).astype(int),
-    }
-    for suffix, w in axes.items():
-        out.update(_channel_features(w, fs, suffix))
-    return pd.DataFrame(out)
+    out = {key: seg[key].iloc[0] for key in IDENTITY}
+    out["t_start_s"] = seg["time_ms"].to_numpy()[: len(fog_fraction) * step : step] / 1000.0
+    out["fog_fraction"] = fog_fraction
+    out["label"] = (fog_fraction >= fog_threshold).astype(int)
+    for suffix, channel_windows in channels.items():
+        out.update(_channel_features(channel_windows, fs, suffix))
+    return pd.DataFrame(out, columns=COLUMNS)
 
 
-def extract_windows(rec: pd.DataFrame, fs: float, *, window_s: float = 2.0,
+def extract_windows(recording: pd.DataFrame, fs: float, *, window_s: float = 2.0,
                     step_s: float = 0.5, fog_threshold: float = 0.5) -> pd.DataFrame:
     """Slide fixed-length windows over each contiguous segment and compute features.
 
-    `rec` is the output of `daphnet.load_recording` (possibly several concatenated).
-    Windows never cross a subject, run or segment boundary. A window's label is 1
-    (freezing) when at least `fog_threshold` of its samples are freezing; the raw
-    fraction is kept in `fog_fraction` so the rule can be re-applied later.
+    `recording` is the output of `daphnet.load_recording` (possibly several
+    concatenated). Windows never cross a subject, run or segment boundary. A
+    window's label is 1 (freezing) when at least `fog_threshold` of its samples
+    are freezing; the raw fraction is kept in `fog_fraction` so the rule can be
+    re-applied later. Always returns the columns in `COLUMNS`, even when empty.
     """
     size, step = round(window_s * fs), round(step_s * fs)
     parts = [
         _segment_windows(seg, fs, size, step, fog_threshold)
-        for _, seg in rec.groupby(_GROUP, sort=True)
+        for _, seg in recording.groupby(IDENTITY, sort=True)
         if len(seg) >= size
     ]
-    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()
+    return pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=COLUMNS)
