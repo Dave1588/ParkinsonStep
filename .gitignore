@@ -20,3 +20,6 @@ Thumbs.db
 
 # Derived data (regenerate with: python -m src.build_features)
 data/processed/
+
+# Trained detector (regenerate with: python -m experiments.run_all)
+models/

@@ -1,0 +1,59 @@
+{
+  "seed": 42,
+  "window_s": 2.0,
+  "step_s": 0.5,
+  "threshold": 0.5,
+  "smoothing_windows": 4,
+  "window_sweep": [
+    1.0,
+    2.0,
+    3.0,
+    4.0
+  ],
+  "smoothing_sweep": [
+    1,
+    2,
+    3,
+    4,
+    6,
+    8,
+    12
+  ],
+  "threshold_sweep": [
+    0.1,
+    0.15,
+    0.2,
+    0.25,
+    0.3,
+    0.35,
+    0.4,
+    0.45,
+    0.5,
+    0.55,
+    0.6,
+    0.65,
+    0.7,
+    0.75,
+    0.8,
+    0.85,
+    0.9
+  ],
+  "baselines": {
+    "FI threshold": [
+      "freeze_index",
+      1
+    ],
+    "Logistic Regression": [
+      "logistic_regression",
+      1
+    ],
+    "Random Forest": [
+      "random_forest",
+      1
+    ],
+    "RF + smoothing": [
+      "random_forest",
+      4
+    ]
+  }
+}

@@ -8,6 +8,7 @@
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m src.build_features   # 下載 Daphnet → data/processed/features.csv
+.venv\Scripts\python -m experiments.run_all  # 全部實驗 → results/、models/fog_detector.joblib
 .venv\Scripts\python -m pytest
 ```
 
@@ -36,3 +37,16 @@ py -3.12 -m venv .venv
 | `freeze_index_{ch}` | Freeze Index（Moore et al., 2008）= 3–8 Hz 功率 ÷ 0.5–3 Hz 功率 |
 
 `{ch}` 為 `fwd`（前後）、`vert`（垂直）、`lat`（左右）、`mag`（三軸向量長度）。加速度單位為 mg（資料原始單位）。
+
+## 實驗 `python -m experiments.run_all`
+
+一行跑完四組 Baseline（Freeze Index 門檻法、Logistic Regression、Random Forest、RF＋因果平滑）的 Leave-One-Subject-Out 評估與參數分析（視窗長、平滑長度、機率門檻），固定 seed，重跑結果相同。評估規則見 `docs/adr/0002-evaluation-protocol.md`。
+
+| 輸出 | 內容 |
+|---|---|
+| `results/summary.md` | 所有結果表（Markdown） |
+| `results/baselines.csv`, `per_subject.csv` | 四組 Baseline 合併指標、各受試者指標 |
+| `results/sweep_{window,smoothing,threshold}.csv` | 參數分析 |
+| `results/feature_importance.csv` | 最終 RF 模型的 feature importance |
+| `results/*.png` | 對應的圖 |
+| `models/fog_detector.joblib` | 以全部受試者訓練的最終偵測器（模型、特徵欄位、視窗、門檻、平滑長度），供即時串流使用；不進 git |
