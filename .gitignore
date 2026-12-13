@@ -17,3 +17,6 @@ __pycache__/
 .idea/
 Thumbs.db
 .DS_Store
+
+# Derived data (regenerate with: python -m src.build_features)
+data/processed/
