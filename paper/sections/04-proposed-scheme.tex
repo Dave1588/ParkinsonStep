@@ -1,0 +1,207 @@
+% 所提方法：PA–PM
+\section{所提方法（Proposed Scheme）}
+\label{sec:proposed}
+
+\az{PA}{Aim / Statement}
+給定配戴在腳踝（模擬鞋墊位置）的三軸加速度串流 $\mathbf{x}(t)\in\mathbb{R}^3$（取樣率 $f_s=64$~Hz），系統要在每個決策時刻 $\tau_n$ 只用 $t\le\tau_n$ 的資料，輸出凍結警報 $a_n\in\{0,1\}$，並在警報開始時觸發一次提示 $c_n$。設計目標是一個多目標取捨：
+\begin{equation}
+\max\ \text{事件偵測率}\quad\text{且}\quad\min\ \text{偵測延遲}\quad\text{且}\quad\min\ \text{每小時誤報},
+\qquad\text{s.t.}\ \ \text{處理延遲}<1\ \text{s}.
+\label{eq:objective}
+\end{equation}
+同時，照護者以自然語言提問 $Q$ 時，系統要回傳以事件紀錄與領域知識為依據、附出處的回答 $R$。
+
+\az{PB}{Based On}
+偵測部分建立在兩項領域發現上：凍結時腿部出現 3--8~Hz 的「顫抖」（trembling），正常行走的能量集中在 0.5--3~Hz，兩者功率比即 Freeze Index\citep{moore2008ambulatory}；靜止站立時 Freeze Index 也可能偏高，需以 0.5--8~Hz 總功率排除\citep{bachlin2010wearable}。分類器採用 Random Forest 與 Logistic Regression；照護者端的異常日偵測採用 Isolation Forest\citep{liu2008isolation}；知識檢索採用 TF-IDF 與 cosine similarity。提示設計依據聽覺、視覺、觸覺提示的臨床證據\citep{lim2005cueing,barthel2018laser,sweeney2019review}與按需提示的觀點\citep{ginis2018cueing}。
+
+\az{PC}{Cure / Cause}
+表~\ref{tab:cause} 把第~\ref{sec:intro} 節的四個挑戰對應到其根本原因與本系統的機制。
+
+\begin{table}[htbp]
+\centering\small
+\caption{挑戰、根本原因與對應機制（Cause $\rightarrow$ Mechanism $\rightarrow$ Solution）}
+\label{tab:cause}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X}
+\toprule
+挑戰 & 根本原因 & 本系統的機制 \\
+\midrule
+即時性 & 離線方法可看到未來資料；LLM 推論慢且不確定 & 只用過去資料的因果視窗與因果平滑；LLM 不進入即時迴路 \\
+誤報 & 單一視窗的機率起伏大，一個尖峰就觸發提示 & 4 視窗（2 秒）因果移動平均；同一段警報只提示一次 \\
+跨患者泛化 & 凍結型態因人而異，同一人資料同時用於訓練與測試會高估表現 & Leave-One-Subject-Out 驗證；以事件層級指標呈現各受試者差異 \\
+照護者理解 & 原始訊號沒有臨床意義；LLM 可能捏造數字 & 數字一律由工具計算；知識卡附 DOI 出處；醫療問題自動附免責 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\az{PD}{Design}
+圖~\ref{fig:architecture} 是系統架構，各模組依作業規範以 \circled{1}--\circled{8} 編號。\circled{1} 使用者有兩類：被動接收提示的患者，以及以對話查詢紀錄的照護者或物理治療師。\circled{2} 輸入是虛擬鞋墊的 IMU 串流（MQTT topic，8 個樣本一包）與照護者的自然語言問題。\circled{3} 照護者代理人判斷意圖、選擇工具並可多步呼叫（Gemini function calling，或無 API key 時的離線規則）。\circled{4} 資料取得包含 MQTT 訂閱（broker 失敗時退回同介面的程序內佇列）與 SQLite 事件資料庫。\circled{5} 分析引擎計算視窗特徵、Random Forest 機率與平滑，並提供事件統計、時段／情境分布與 Isolation Forest 異常日。\circled{6} 領域知識為 14 張繁中知識卡與 TF-IDF 檢索。\circled{7} 決策：即時端在警報開始時觸發提示；照護者端依統計與知識組成建議並附出處與免責。\circled{8} 輸出為 Streamlit 儀表板（即時波形、事件歷史、對話、週報、實驗結果）與週報 PDF。
+
+\begin{figure}[htbp]
+\centering
+\input{figures/architecture}
+\caption{ParkinsonStep 系統架構。橘色底為即時迴路（患者，$<1$ 秒，不使用 LLM），藍色底為照護者迴路（數秒可接受）。\circled{1}--\circled{8} 對應作業規範的模組。}
+\label{fig:architecture}
+\end{figure}
+
+\az{PE}{Paper Elements}
+表~\ref{tab:notation} 定義後文使用的符號。
+
+\begin{table}[htbp]
+\centering\small
+\caption{符號與預設值}
+\label{tab:notation}
+\begin{tabular}{lll}
+\toprule
+符號 & 意義 & 預設值 \\
+\midrule
+$f_s$ & 取樣率 & 64 Hz \\
+$\mathbf{x}(t)=(x_{\text{fwd}},x_{\text{vert}},x_{\text{lat}})$ & 腳踝前後、垂直、左右加速度（mg） & --- \\
+$N,\ H$ & 視窗長度、步長（樣本） & 128（2 s）、32（0.5 s） \\
+$w_n$ & 第 $n$ 個視窗，決策時刻 $\tau_n$ 為視窗結束時間 & --- \\
+$\boldsymbol{\phi}(w_n)\in\mathbb{R}^{28}$ & 視窗特徵（4 通道 $\times$ 7 特徵） & --- \\
+$M$ & 偵測模型（Random Forest，200 棵樹） & --- \\
+$p_n,\ \bar p_n$ & 模型機率、平滑後機率 & --- \\
+$k$ & 平滑視窗數 & 4（2 s） \\
+$\theta$ & 警報門檻 & 0.5 \\
+$a_n,\ c_n$ & 警報、提示（警報開始） & --- \\
+$\rho_n$ & 視窗內凍結樣本比例（\code{fog\_fraction}） & 標籤 $y_n=[\rho_n\ge 0.5]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\az{PF}{Formulation}
+對每個通道 $ch\in\{\text{fwd},\text{vert},\text{lat},\text{mag}\}$（mag 為三軸向量長度），視窗訊號去均值並乘上 Hann 窗後做 FFT，得頻帶功率
+\begin{equation}
+P_{ch}[f_1,f_2) = \sum_{f_1\le f<f_2} \bigl|X_{ch}(f)\bigr|^2,
+\end{equation}
+Freeze Index\citep{moore2008ambulatory}與總功率\citep{bachlin2010wearable}分別為
+\begin{equation}
+\mathrm{FI}_{ch} = \frac{P_{ch}[3,8)}{P_{ch}[0.5,3)},\qquad
+P^{\text{total}}_{ch} = P_{ch}[0.5,3) + P_{ch}[3,8).
+\end{equation}
+每個通道另取平均、標準差與峰度，共 $4\times7=28$ 個特徵。偵測模型輸出 $p_n = M(\boldsymbol{\phi}(w_n))$，在同一個連續片段（起點為 $n_0$）內做因果移動平均並與門檻比較：
+\begin{equation}
+\bar p_n = \frac{1}{n-m_n+1}\sum_{j=m_n}^{n} p_j,\quad m_n=\max(n_0,\,n-k+1),\qquad
+a_n = [\bar p_n \ge \theta],\qquad c_n = a_n\wedge\neg a_{n-1}.
+\label{eq:smoothing}
+\end{equation}
+評估時，一個凍結事件 $e$ 是同一片段內 $\rho_n>0$ 的連續視窗且至少含一個 $y_n=1$ 的視窗；事件起點由第一個視窗回推為 $t_e = t^{\text{start}}_n + (N/f_s)(1-\rho_n)$。偵測延遲與誤報率定義為
+\begin{equation}
+L_e = \tau_{n^*(e)} - t_e,\qquad
+\mathrm{FA/h} = \frac{\#\{\text{完全沒有碰到凍結樣本的連續警報}\}}{\text{監測時數}},
+\label{eq:latency}
+\end{equation}
+其中 $n^*(e)$ 為事件內第一個警報視窗；事件內沒有警報則為漏偵。以上規則在看到結果之前即已固定（ADR 0002）。
+
+\az{PG}{Graph}
+圖~\ref{fig:flowchart} 是完整處理流程，含判斷節點、迴圈與例外處理：左邊為即時迴路（每個封包一次，視窗滿且到步長才推論），右邊為照護者迴路（LLM 失敗退回離線模式、工具參數錯誤回傳給模型修正、醫療問題附免責）。
+
+\begin{figure}[htbp]
+\centering
+\input{figures/flowchart}
+\caption{處理流程圖。左：即時偵測與提示；右：照護者代理人。菱形為判斷節點，虛線為例外處理與退回路徑。}
+\label{fig:flowchart}
+\end{figure}
+
+\az{PH}{How}
+即時迴路的因果鏈是「凍結 $\rightarrow$ 3--8~Hz 能量上升、步頻能量下降 $\rightarrow$ Freeze Index 與峰度等特徵改變 $\rightarrow$ Random Forest 機率上升 $\rightarrow$ 連續 2 秒平均超過門檻 $\rightarrow$ 提示一次」。平滑把「單一視窗的尖峰」與「持續的凍結」區分開，是降低誤報的主要機制；只在警報開始時提示，避免警報期間持續震動造成習慣化。照護者迴路的因果鏈是「問題 $\rightarrow$ 意圖與期間 $\rightarrow$ 工具計算數字 $\rightarrow$ 若出現異常日則自動檢索『何時回診』知識卡 $\rightarrow$ 回答＋出處＋免責」。LLM 只負責理解與措辭，數字、出處與免責都由程式產生，因此即使換掉 LLM 供應商，回答的證據來源也不變。
+
+\az{PI}{Implementation}
+演算法~\ref{alg:live}--\ref{alg:loso} 分別是即時偵測、照護者代理人與 LOSO 評估。批次實驗與即時串流共用同一份特徵計算（\code{src/features.py}），批次平滑與逐窗平滑由單元測試保證輸出相同，因此實驗數字可以在串流上重現。
+
+\begin{algorithm}[htbp]
+\caption{即時凍結偵測與提示（\code{src/stream/live.py}）}
+\label{alg:live}
+\small
+\begin{algorithmic}[1]
+\Require sample stream $s_1,s_2,\dots$ (ankle acc., 3 axes, 64 Hz); trained model $M$; $N=128$, $H=32$, $k=4$, $\theta=0.5$
+\Ensure per-window decision $(p_n,\bar p_n,a_n,c_n)$
+\State $buffer\gets\emptyset$; $smoother\gets$ queue of length $k$; $alarm\_on\gets$ false; $seen\gets 0$
+\For{each sample $s$ arriving from the MQTT bus}
+  \If{$s$ starts a new segment \textbf{or} time gap $>1.5/f_s$}
+    \State clear $buffer$ and $smoother$; $alarm\_on\gets$ false; $seen\gets 0$
+  \EndIf
+  \State append $s$ to $buffer$ (keep last $N$); $seen\gets seen+1$
+  \If{$seen<N$ \textbf{or} $(seen-N)\bmod H\neq 0$} \textbf{continue} \EndIf
+  \State $\boldsymbol{\phi}\gets$ \Call{Features}{$buffer$} \Comment{28 features incl. Freeze Index}
+  \State $p\gets M.\textsc{PredictProba}(\boldsymbol{\phi})$ \Comment{Random Forest}
+  \State $\bar p\gets$ mean of the last ($\le k$) probabilities \Comment{causal smoothing, Eq.~\eqref{eq:smoothing}}
+  \State $a\gets(\bar p\ge\theta)$; $c\gets a \wedge \neg alarm\_on$; $alarm\_on\gets a$
+  \If{$c$} emit vibration / voice cue \Comment{cue once at alarm onset}
+  \EndIf
+  \State store decision and latency (sensed $\rightarrow$ decided) in \code{events.db}
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{照護者代理人（\code{src/agent/agent.py}、\code{src/agent/llm.py}）}
+\label{alg:agent}
+\small
+\begin{algorithmic}[1]
+\Require question $Q$; toolbox $T$ = \{query\_events, event\_stats, distribution, search\_knowledge, weekly\_report\}
+\Ensure answer $R$ with sources and, if medical, a disclaimer
+\State $L\gets$ GeminiLLM \textbf{if} \code{GEMINI\_API\_KEY} is set \textbf{else} OfflineLLM
+\If{$L$ is Gemini}
+  \State $contents\gets[Q]$
+  \For{$round=1$ \textbf{to} $5$}
+    \State $response\gets$ \Call{Gemini}{$contents$, tool declarations of $T$}
+    \If{$response$ has no function call} $text\gets response.text$; \textbf{break} \EndIf
+    \For{each requested call $(name,args)$}
+      \State \textbf{try} $result\gets T.\textsc{Call}(name,args)$ \textbf{catch} invalid name/args: $result\gets$ error message
+    \EndFor
+    \State append results to $contents$ \Comment{the model may correct its own call}
+  \EndFor
+  \State on provider failure: $L\gets$ OfflineLLM and note the fallback in $R$
+\EndIf
+\If{$L$ is OfflineLLM}
+  \State $calls\gets$ [weekly\_report] \textbf{if} $Q$ asks for a report \textbf{else} tools whose keywords match $Q$
+  \If{$calls=\emptyset$} $calls\gets$ [search\_knowledge($Q$)] \EndIf
+  \State run $calls$ on $T$
+  \If{a result has anomaly days \textbf{and} no knowledge was searched}
+    \State also run search\_knowledge(``when to see a doctor'')
+  \EndIf
+  \State $text\gets$ summaries of the results
+\EndIf
+\State $sources\gets$ unique sources of all called tools
+\State $medical\gets Q$ has medical words \textbf{or} a cited card is medical \textbf{or} a report was made
+\State \Return $R\gets text + sources + (\text{disclaimer if } medical)$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+\caption{Leave-One-Subject-Out 評估（\code{src/evaluation.py}、\code{experiments/run\_all.py}）}
+\label{alg:loso}
+\small
+\begin{algorithmic}[1]
+\Require window table $W$ (features, $y$, $\rho$, subject); detector $D$; $k$; $\theta$
+\Ensure pooled window-level and event-level metrics
+\For{each subject $u$}
+  \State train $D$ on windows of all subjects $\neq u$ \Comment{FI thresholds also tuned here}
+  \State $P_u\gets D.\textsc{PredictProba}$(windows of $u$)
+\EndFor
+\For{each contiguous segment $g$}
+  \State $alarms_g\gets(\textsc{CausalMovingAverage}(P_g,k)\ge\theta)$
+\EndFor
+\State count TP, FP, TN, FN per subject and pool over subjects
+\State $events\gets$ runs of windows with $\rho>0$ holding $\ge1$ window with $y=1$
+\State for each event $e$: $L_e\gets$ end of first alarmed window in $e$ $-$ onset$(e)$, or missed
+\State $false\ alarms\gets$ runs of alarmed windows touching no freezing sample
+\State \Return sensitivity, specificity, precision, F1, event sensitivity, latency, false alarms per hour
+\end{algorithmic}
+\end{algorithm}
+
+\az{PJ}{Jump to an Example}
+以下用\textbf{示意數值（非實驗結果）}說明演算法~\ref{alg:live} 的一次提示。患者走向門口，前幾個視窗的 RF 機率約為 0.1--0.2；踏到門口時腳開始顫抖，3--8~Hz 功率上升，接下來四個視窗的機率依序為 0.4、0.7、0.8、0.8。第一個 0.7 出現時，最近四個視窗的平均仍低於 0.5，不警報；到 0.8 時平均升到 0.5 以上，警報由 0 變 1，系統發出一次震動，並把該視窗的機率、延遲與「是否碰到真實凍結」寫入事件資料庫。之後機率維持高檔，警報持續但不再重複震動；患者恢復行走後機率下降，警報結束。照護者隔天問「這週凍結幾次？多在什麼情境？」時，代理人呼叫 \code{event\_stats} 與 \code{distribution}，回答次數、與上週比較及「通過門口」所佔比例，並附上知識卡的出處。
+
+\az{PK}{Key Points}
+讓第~\ref{sec:intro} 節貢獻成立的設計是：（1）\textbf{因果性}──特徵、平滑與事件評估都只用過去資料，實驗與裝置行為一致；（2）\textbf{平滑＋單次提示}──以極少的延遲代價換取誤報大幅下降，並避免習慣化；（3）\textbf{工具化的照護者代理人}──LLM 只做理解與措辭，數字與出處由程式負責，且有離線退回；（4）\textbf{事前固定的評估規則}──主結果的參數（$k=4$、$\theta=0.5$）在看結果前決定，參數分析只呈現取捨。
+
+\az{PL}{Later How}
+第~\ref{sec:exp} 節以三個研究問題驗證上述設計：
+\textbf{RQ1}：在跨患者（LOSO）情境下，學習式偵測器是否優於經典 Freeze Index 門檻法？
+\textbf{RQ2}：因果平滑是否能在可接受的延遲代價下顯著降低每小時誤報？
+\textbf{RQ3}：系統處理延遲是否滿足 $<1$ 秒的即時要求？
+
+\az{PM}{Math / Complexity Analysis}
+本研究不涉及需要收斂或最佳性證明的最佳化問題，因此以複雜度與延遲分析代替。每個決策的成本為：特徵計算 $O(N\log N)$（4 通道 FFT，$N=128$）、Random Forest 推論 $O(T\cdot d)$（$T=200$ 棵樹、深度 $d$）、平滑 $O(1)$（固定長度佇列），與串流長度無關；記憶體只需 $N$ 個樣本與 $k$ 個機率。由式~\eqref{eq:smoothing} 可知，若凍結開始後每個視窗都有 $p_j\ge\theta$，則至多 $k$ 個視窗後 $\bar p_n\ge\theta$，因此平滑相對於單一視窗判斷的額外延遲上限為 $(k-1)H/f_s=1.5$ 秒；而演算法偵測延遲的下限是視窗必須累積足夠的凍結訊號，兩者共同決定第~\ref{sec:exp} 節觀察到的延遲。照護者迴路最多 5 輪模型呼叫，每輪工具成本為事件筆數的線性時間。

@@ -1,0 +1,32 @@
+% 結論：W–Z
+\section{結論（Conclusion）}
+\label{sec:conclusion}
+
+\az{W}{What Proposed}
+步態凍結讓巴金森氏症患者在日常行走中隨時可能跌倒，而外部提示只有在「凍結當下」出現才有效、也才不惹人厭。本研究把這個需求拆成兩條迴路：在患者端，以腳踝 IMU、可解釋的特徵與 Random Forest 加上因果平滑，在凍結發生時提示一次；在照護者端，以 LLM 或離線規則驅動的代理人呼叫統計與知識工具，把事件紀錄轉成有出處、有免責的回答與週報。
+
+\az{X}{eXcel}
+與經典 Freeze Index 門檻法及單純的分類器相比，本系統的優勢在於\textbf{把評估單位從「視窗」改成「使用者實際感受到的提示」}：在相同的 LOSO 設定下，它以最少的錯誤提示達到最高的 F1；所有規則在看結果前固定，因此數字可信。架構上，LLM 不進入即時迴路，使偵測具確定性、毫秒級處理延遲且可離線運作；照護者端的數字與出處由程式產生，換 LLM 供應商不影響證據來源。
+
+\az{Y}{Yields}
+在 Daphnet 的 \res{data/subjects} 位患者上，完整系統的 F1 為 \res{rfs/f1}、specificity 為 \res{rfs/spec}，每小時誤報由不平滑時的 \res{rf/fah} 次降到 \res{rfs/fah} 次（FI 門檻法為 \res{fi/fah} 次），\res{rfs/evsens} 的凍結事件至少被提示一次，偵測延遲中位數 \res{rfs/latmed} 秒，系統處理延遲在毫秒等級。
+
+\az{Z}{Zen: Limitations \& Future Work}
+\textbf{限制。}
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+  \item \textbf{誤報仍偏高}：每小時約 30 次誤報（約每兩分鐘一次錯誤震動）對日常使用而言仍太多。實際使用時可依患者調整門檻：表~\ref{tab:threshold} 顯示提高門檻可大幅減少誤報（$\theta=0.6$ 時 \res{thr0.6/fah} 次／小時），代價是事件偵測率降為 \res{thr0.6/evsens}；合適的平衡點應由患者與治療師依其跌倒風險共同決定。
+  \item \textbf{泛化有限}：Daphnet 只有 10 位患者且在實驗室內錄製，各受試者 sensitivity 差異很大（表~\ref{tab:subjects}），不能宣稱可泛化到一般患者或居家環境；文獻顯示 Daphnet 上的高分換到日常生活資料會大幅下降\citep{lin2026crossdataset}。
+  \item \textbf{特徵可能反映擺放而非步態}：\code{mean\_fwd} 居 feature importance 之首，可能只是感測器擺放角度在受試者間不同；若是如此，換一位患者或重新穿戴就會影響表現。
+  \item \textbf{偵測而非預測}：本系統是在凍結後盡快偵測（延遲中位數 \res{rfs/latmed} 秒），尚不能在凍結前預警。
+  \item \textbf{無獨立測試集}：參數分析與主結果使用同一批 LOSO 預測；主結果的參數雖事前固定，仍沒有另外的保留資料。
+  \item \textbf{系統面}：沒有實體硬體與震動馬達；照護者端的 4 週紀錄為模擬資料；Gemini 模式的回答品質未做系統性評估（自動化指標可能漏掉關鍵臨床錯誤\citep{lange2026jaimes}）；沒有真實患者或照護者的使用者測試。本系統也不宣稱能改善臨床結果：提示對凍結本身的療效證據仍不一致\citep{sun2026cueing,wu2026wearable}。
+\end{enumerate}
+
+\textbf{未解問題與未來方向。}
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+  \item \textbf{個人化門檻與模型}：以少量患者自身資料校正門檻或微調模型，直接處理受試者間差異與誤報問題；個人化設定已使居家提示裝置的 sensitivity 大幅提升\citep{vanderlaan2026cue2walk}，少量資料微調也能改善外部世代的表現\citep{yang2026multicentre}。
+  \item \textbf{姿態不變特徵}：以重力方向校正或去除平均加速度後重新訓練，檢驗 \code{mean\_fwd} 是否為擺放角度的副作用。
+  \item \textbf{凍結前預測}：依凍結前期（pre-FOG）的多階段框架\citep{hausdorff2026upstream}，利用凍結前數秒的步態變化做預警；標註則對齊 ICFOG 的技術定義\citep{gilat2026definition}。
+  \item \textbf{足底壓力與實體鞋墊}：加入足底壓力感測，以 ESP32 與震動馬達實作閉迴路，量測含無線傳輸的實際延遲與電量。
+  \item \textbf{照護者研究}：以真實照護者與物理治療師評估代理人回答的正確性、可理解性與對臨床決策的幫助。
+\end{enumerate}

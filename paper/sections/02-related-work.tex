@@ -1,0 +1,99 @@
+% 相關研究：M–O（約 50% AI 技術、50% 領域知識）
+\section{相關研究（Related Work）}
+\label{sec:related}
+
+\az{M}{Methods}
+我們把既有研究分成 AI 技術與領域知識兩條主線，每一類依「核心思想 $\rightarrow$ 代表研究 $\rightarrow$ 優點 $\rightarrow$ 缺點」整理。
+
+\subsection{AI 技術：從規則到代理人}
+
+\textbf{(1) 頻譜規則法。}Moore 等人觀察到凍結時腿部 3--8~Hz 能量上升，提出 Freeze Index 並以門檻偵測\citep{moore2008ambulatory}；Bächlin 等人加入總功率門檻排除靜止，並在 Daphnet 上做出第一個按需聽覺提示的穿戴式助理\citep{bachlin2010wearable}。優點是可解釋、運算量極小；缺點是門檻需個人化，對完全不動型凍結不敏感。
+
+\textbf{(2) 手工特徵＋傳統機器學習。}以多頻帶功率、統計量等特徵訓練分類器，是近十年最常見的做法。2025 年的系統性回顧整理 43 篇研究，發現超過九成使用加速度計，配戴位置包含腰、踝、小腿與足；但僅 9 篇在真實生活情境測試，且表現較不一致\citep{gregorcic2025review}。ParCuR 以踝戴 IMU 與 14 個頻域特徵實作線上偵測，在發作後 0.7 秒內觸發觸覺刺激，以 Daphnet 訓練的分類器達到 94.9\% sensitivity 與 91.3\% specificity\citep{lopes2025parcur}。此類方法輕量、適合裝置端，但受限於特徵設計與小資料集。
+
+\textbf{(3) 深度學習與大規模資料。}2024 年的國際機器學習競賽吸引 83 個國家 1,379 隊、24,862 份方案，優勝方案在凍結偵測上達到高準確度與高特異度，並在 24 小時居家資料中揭示凍結的時段型態\citep{salomon2024contest}。然而後續研究指出排行榜分數不等於泛化能力：部分優勝深度學習模型換到新的居家資料時表現明顯下降\citep{salomon2026leaderboard}；以時間卷積網路（TCN）在 Daphnet 上可達實驗室 F1 \lit{0.9999}，但換到日常生活資料只剩 \lit{0.55}，存在 83\% 的落差\citep{lin2026crossdataset}。多中心研究也顯示外部世代的一致性下降，但只要 50 分鐘的外部資料微調即可明顯回升\citep{yang2026multicentre}。
+
+\textbf{(4) 個人化與閉迴路提示裝置。}Cue2walk 在 24 位居家患者上比較標準與個人化設定：標準設定 sensitivity 只有 28.2\%，個人化後提高到 89.1\%，偵測延遲約 1.6 秒\citep{vanderlaan2026cue2walk}。這說明按需提示的瓶頸在於偵測器能否適應個別患者。
+
+\textbf{(5) LLM 代理人與健康資料。}PHIA 讓 LLM 代理人以多步推理、程式碼生成與檢索處理穿戴資料，在客觀數值問題達到 84\% 準確率，顯著優於只生成程式碼的基線\citep{merrill2026phia}。但在巴金森氏症的真實使用中，以檢索增強生成（RAG）建構的聊天機器人雖有 88.6\% 的對話被評為良好，抽查被評為良好的對話仍有 4\% 含關鍵臨床錯誤，且自動化指標無法發現\citep{lange2026jaimes}。
+
+\subsection{領域知識：凍結、提示與照護}
+
+\textbf{(1) 疾病負擔。}依 GBD 2021 模型推估，2050 年全球將有 2,520 萬名巴金森氏症患者，比 2021 年增加 112\%，人口老化是主要驅動因素\citep{su2025projections}。
+
+\textbf{(2) 凍結的定義與機轉。}早期工作定義凍結為「儘管有意圖行走，雙腳短暫、陣發性地無法有效前進」\citep{giladi2008definition,nutt2011fog}，並依型態與藥效反應分型\citep{schaafsma2003subtypes}；轉身與雙重任務是主要誘因\citep{spildooren2010dual}。2026 年國際凍結研究聯盟（ICFOG）更新定義，分別提出臨床定義與供影片評分用的技術定義\citep{gilat2026definition}；新近回顧指出領域正走向個人化、以生物標記為基礎的按需治療\citep{gulke2026whatsnew}，並提出把焦點往前延伸到凍結前數秒（pre-FOG）的多階段框架\citep{hausdorff2026upstream}。
+
+\textbf{(3) 提示與穿戴介入的療效。}外部節律提示可改善步態\citep{lim2005cueing,nieuwboer2007rescue}，視覺提示（雷射鞋）可減少凍結\citep{barthel2018laser}，觸覺提示裝置亦有發展\citep{sweeney2019review}。但 2026 年的三篇統合分析一致發現：重複提示訓練對凍結嚴重度沒有顯著改善（SMD $-\lit{0.30}$，95\% CI $-\lit{0.68}$ 至 $\lit{0.09}$）\citep{sun2026cueing}；穿戴裝置可增加步幅但未改善凍結問卷分數\citep{wu2026wearable}；穿戴式節律聽覺刺激能改善步速與平衡，但對凍結問卷無顯著效果\citep{kim2026ras}。持續提示也有習慣化的疑慮，因此出現按需提示的觀點\citep{ginis2018cueing}。
+
+\textbf{(4) 跌倒、復健與管理。}凍結是反覆跌倒的重要因子\citep{allen2013falls}；臨床管理需先釐清藥效狀態\citep{nonnekes2015management}；復健對凍結患者的姿勢控制有中等效果（$d=\lit{0.49}$）\citep{bath2026rehab}，運動在病情較輕者可減少跌倒\citep{canning2015exercise}；新近回顧提出包含運動與避免脈衝式 levodopa 的凍結次級預防路徑\citep{tosserams2026prevention}。
+
+\az{N}{New Proposed}
+2025--2026 年的研究趨勢可歸納為四點：(a) 從實驗室走向居家，並發現明顯的部署落差\citep{salomon2026leaderboard,lin2026crossdataset,gregorcic2025review}；(b) 以個人化或少量資料微調處理患者差異\citep{yang2026multicentre,vanderlaan2026cue2walk}；(c) 臨床端更新凍結定義並把目標往凍結前移\citep{gilat2026definition,hausdorff2026upstream}；(d) LLM 代理人開始處理個人健康資料，但安全性需要額外設計\citep{merrill2026phia,lange2026jaimes}。仍待解決的問題是：\textbf{偵測器的延遲與誤報如何影響按需提示的實際效用}──多數研究只報告視窗或片段層級的 sensitivity／specificity；以及\textbf{如何讓照護者安全地理解長期凍結紀錄}──現有 LLM 系統多為一般衛教，未與即時偵測的事件資料結合。
+
+\az{O}{Organize}
+表~\ref{tab:compare} 依方法類別比較核心思想、優缺點與應用；表~\ref{tab:articles} 是 8 欄的文獻整理表（Article Summary Table）。歸納起來：既有研究在「離線分類能力」上進步很快，但「即時、低誤報、可解釋、可交給照護者使用」的整合系統仍少見。本研究的切入點是：\textbf{以輕量、可解釋的模型在裝置端做因果偵測，以事件層級的延遲與誤報評估，並用受限於工具與知識卡的代理人服務照護者。}
+
+\begin{table}[htbp]
+\centering\scriptsize
+\caption{既有方法類別比較（Method｜Core Idea｜Strength｜Weakness｜Application｜Limitation）}
+\label{tab:compare}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{1.8cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{1.7cm}>{\raggedright\arraybackslash}X}
+\toprule
+方法 & 核心思想 & 優點 & 缺點 & 應用 & 限制 \\
+\midrule
+頻譜規則\citep{moore2008ambulatory,bachlin2010wearable} & Freeze Index＋總功率門檻 & 可解釋、運算極小 & 門檻需個人化 & 早期穿戴助理 & 對不動型凍結不敏感 \\
+手工特徵＋ML\citep{gregorcic2025review,lopes2025parcur} & 頻域／統計特徵＋分類器 & 輕量、可上裝置 & 依賴特徵設計 & 踝戴提示裝置 & 多在實驗室驗證 \\
+深度學習\citep{salomon2024contest,lin2026crossdataset,yang2026multicentre} & 端到端學習時序特徵 & 大資料下表現佳 & 運算量大、可解釋性低 & 居家長期量化 & 跨資料集落差大 \\
+個人化提示裝置\citep{vanderlaan2026cue2walk} & 依患者調整偵測參數 & sensitivity 大幅提升 & 需要每位患者的校正資料 & 居家按需提示 & 臨床效益待驗證 \\
+LLM 代理人\citep{merrill2026phia,lange2026jaimes} & LLM＋工具／檢索 & 自然語言理解與解釋 & 可能出現關鍵臨床錯誤 & 健康洞察、衛教 & 未與即時偵測結合 \\
+\textbf{本研究} & 因果 RF＋平滑；工具化照護代理人 & 即時、低誤報、可解釋、可離線 & sensitivity 偏低 & 鞋墊提示＋照護週報 & 10 位患者、實驗室資料 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------- Article Summary Table（8 欄） ----------
+\begin{landscape}
+\scriptsize
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{0.7cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{3.0cm}}
+\caption{文獻整理表（Article Summary Table）。AI＝AI 技術類，D＝領域知識類；「推論」表示摘要未明述、由我們推論的限制。}
+\label{tab:articles}\\
+\toprule
+Ref. & Year & Problem & AI Method & Domain Knowledge & Dataset & Findings & Limitation \\
+\midrule
+\endfirsthead
+\toprule
+Ref. & Year & Problem & AI Method & Domain Knowledge & Dataset & Findings & Limitation \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+\multicolumn{8}{l}{\textbf{AI 技術}} \\
+\citep{moore2008ambulatory} AI & 2008 & 以客觀方法監測凍結 & Freeze Index 門檻 & 凍結時 3--8~Hz 顫抖 & 腳踝 IMU、患者行走 & 提出 Freeze Index，作為後續研究的經典基準 & 需個人化門檻；靜止時不穩定（推論） \\
+\citep{bachlin2010wearable} AI & 2010 & 穿戴式即時偵測與提示 & FI＋總功率門檻，線上偵測 & 按需聽覺提示 & Daphnet（10 位患者） & 實現在凍結時才提示的穿戴助理 & 樣本小、實驗室情境（推論） \\
+\citep{salomon2024contest} AI & 2024 & 缺乏廣泛適用的客觀偵測方法 & 全球 ML 競賽（穿戴感測器） & 凍結影響 38--65\% 患者 & 競賽資料＋24/7 居家資料 & 1,379 隊、24,862 份方案；優勝方案高準確度、高特異度，揭示時段型態 & 以下背感測器為主，未涵蓋裝置端即時部署（推論） \\
+\citep{gregorcic2025review} AI & 2025 & 穿戴感測器偵測凍結的實用性 & 回顧 ML 與自適應演算法 & 凍結導致跌倒與失去獨立 & 43 篇研究 & 加速度計使用率逾九成；僅 9 篇在真實生活測試，表現較不一致 & 配戴位置未標準化 \\
+\citep{lopes2025parcur} AI & 2025 & 現有提示裝置昂貴、顯眼 & 踝戴 IMU、14 頻域特徵、線上偵測 & 凍結與跌倒、失能相關 & Daphnet＋小規模可用性試驗 & 發作後 0.7 秒內觸發；sensitivity 94.9\%、specificity 91.3\% & 屬初步可行性研究，規模小 \\
+\citep{salomon2026leaderboard} AI & 2026 & 競賽優勝模型能否遷移 & 優勝深度學習模型外部驗證 & 影片標註為金標準 & 12 位患者居家影片＋下背加速度 & 部分模型表現明顯下降；第三名模型遷移良好 & 計算發作次數或亞型需更多感測器 \\
+\citep{lin2026crossdataset} AI & 2026 & 實驗室與日常生活的落差 & TCN，比較 5 種不平衡處理 & 凍結影響 38--65\% 晚期患者 & Daphnet（10 人）＋日常生活資料（35 人） & 實驗室 F1 \lit{0.9999}，日常生活 F1 \lit{0.55}（落差 83\%） & 實驗室成功不保證真實可用 \\
+\citep{yang2026multicentre} AI & 2026 & 不同世代間的異質性 & IMU 深度學習＋少量資料微調 & 影片標註耗時 & 本地 85 人＋6 個外部世代 256 人 & 凍結時間比例 ICC 本地 \lit{0.886}、外部 \lit{0.562}；微調 50 分鐘後 \lit{0.732} & 統一標準仍在發展 \\
+\citep{vanderlaan2026cue2walk} AI & 2026 & 手動或持續提示的負擔 & 加速度偵測＋個人化參數 & 外部提示可克服凍結 & 24 位居家患者＋影片標註 & sensitivity 28.2\% $\rightarrow$ 89.1\%（個人化）；延遲 1.6 秒 & 臨床有效性待驗證 \\
+\citep{merrill2026phia} AI & 2026 & LLM 難以做穿戴資料的數值推理 & LLM 代理人：多步推理、程式碼、檢索 & 行為健康、穿戴追蹤 & 兩個基準，逾 4,000 題 & 數值題準確率 84\%，優於程式碼生成基線 & 對象為一般族群，未涉及神經疾病照護（推論） \\
+\citep{lange2026jaimes} AI & 2026 & 病患端聊天機器人的真實安全性 & RAG＋對話層級監測 & 巴金森氏症衛教、緊急轉介 & 129 天、2,035 段對話 & 88.6\% 評為良好；抽查仍有 4\% 含關鍵臨床錯誤 & 自動化指標漏掉關鍵失誤，需專家審查 \\
+\midrule
+\multicolumn{8}{l}{\textbf{領域知識}} \\
+\citep{su2025projections} D & 2025 & 推估 2050 年盛行率 & --- & 人口老化為主要驅動 & GBD 2021 & 2050 年 2,520 萬人，較 2021 年增加 112\% & 模型推估，依賴 GBD 資料品質（推論） \\
+\citep{nutt2011fog} D & 2011 & 凍結的臨床現象與機轉 & --- & 定義、誘因、機轉假說 & 文獻回顧 & 凍結是陣發、受情境觸發的步態障礙 & 機轉仍未明（推論） \\
+\citep{gilat2026definition} D & 2026 & 凍結缺乏共識定義 & --- & ICFOG 臨床與技術定義 & 專家共識 & 凍結具陣發性與異質性，難以測量與治療 & 立場聲明，待實證（推論） \\
+\citep{gulke2026whatsnew} D & 2026 & 凍結研究最新進展 & --- & 新定義、標準化測試、非多巴胺機轉 & 敘述性回顧 & 領域走向個人化、以生物標記為基礎的按需治療 & 新測試仍在評估中 \\
+\citep{hausdorff2026upstream} D & 2026 & 凍結為何在特定時刻發生 & ---（整合穿戴感測證據） & 前驅、亞臨床、凍結前、發作的多階段框架 & 文獻整合 & 步態動態變化可在凍結前數秒出現 & 概念框架，需實證 \\
+\citep{tosserams2026prevention} D & 2026 & 最佳治療下凍結仍致失能 & --- & 可介入危險因子：運動、營養、避免脈衝式 levodopa 等 & 敘述性回顧 & 提出凍結次級預防路徑 & 證據多為關聯性（推論） \\
+\citep{sun2026cueing} D & 2026 & 重複提示訓練的效果 & --- & 外部提示為非藥物策略 & RCT 統合分析（訓練 $\ge$ 2 週） & 凍結嚴重度改善不顯著（SMD $-\lit{0.30}$）；TUG 顯著改善（SMD $-\lit{0.65}$） & 異質性高，證據等級低 \\
+\citep{wu2026wearable} D & 2026 & 穿戴介入的臨床效益 & --- & ICF 框架 & 9 篇 RCT、260 人 & 步幅增加 \lit{0.10}~m；凍結問卷改善不顯著 & 需更大、更長期的 RCT \\
+\citep{kim2026ras} D & 2026 & 穿戴式節律聽覺刺激的效果 & --- & 節律聽覺刺激 & 11 篇 RCT & 步速（SMD \lit{0.49}）與平衡（SMD \lit{0.40}）改善；凍結問卷無顯著差異 & 對凍結本身無顯著效果 \\
+\citep{bath2026rehab} D & 2026 & 凍結患者復健的運動與非運動結果 & --- & 凍結涉及運動、認知、邊緣系統 & 系統性回顧與統合分析（姿勢控制 $n=458$） & 姿勢控制 $d=\lit{0.49}$；邊緣系統 $d=-\lit{0.08}$（不顯著） & 多為組內前後比較 \\
+\citep{lim2005cueing} D & 2005 & 外部節律提示對步態的效果 & --- & 聽覺、視覺、觸覺提示 & 系統性回顧 & 提示可改善步速等步態參數 & 長期效果與凍結效果證據有限（推論） \\
+\end{longtable}
+\end{landscape}

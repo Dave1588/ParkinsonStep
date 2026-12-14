@@ -1,0 +1,83 @@
+% 處理流程圖（TikZ）：左＝即時迴路，右＝照護者迴路
+\resizebox{0.98\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  proc/.style={draw=black!70, rectangle, rounded corners=2pt, fill=white, align=center,
+               minimum height=0.8cm, text width=3.6cm, inner sep=3pt},
+  term/.style={proc, rounded corners=0.4cm, fill=gray!10},
+  dec/.style={draw=black!70, diamond, aspect=2.4, fill=yellow!12, align=center, inner sep=1pt,
+              text width=2.6cm, font=\footnotesize},
+  db/.style={proc, fill=rtloop},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=black!70},
+  exc/.style={arr, dashed, draw=red!60!black},
+  yn/.style={font=\scriptsize, inner sep=1pt},
+]
+% ---------------- 即時迴路 ----------------
+\node[font=\bfseries] at (0,1.1) {即時迴路（患者）};
+\node[term] (s)   at (0,0)     {虛擬鞋墊送出 8 樣本封包};
+\node[dec]  (t)   at (0,-1.6)  {MQTT 可用？};
+\node[proc] (q)   at (4.6,-1.6) {程序內佇列（退回）};
+\node[proc] (r)   at (0,-3.2)  {偵測端收到樣本};
+\node[dec]  (g)   at (0,-4.8)  {換片段或\\時間不連續？};
+\node[proc] (rs)  at (4.6,-4.8) {清空視窗與平滑};
+\node[proc] (b)   at (0,-6.4)  {樣本加入 2 s 緩衝};
+\node[dec]  (w)   at (0,-8.0)  {滿一個視窗\\且到步長？};
+\node[proc] (f)   at (0,-9.6)  {28 特徵 $\rightarrow$ RF 機率 $p_n$\\$\rightarrow$ 4 視窗平均 $\bar p_n$};
+\node[dec]  (a)   at (0,-11.3) {$\bar p_n\ge\theta$？};
+\node[proc] (off) at (-4.6,-11.3) {警報關閉};
+\node[dec]  (o)   at (0,-13.0) {上一視窗\\已在警報？};
+\node[proc, fill=orange!20] (cue) at (4.6,-13.0) {發出提示\\（震動／語音）};
+\node[db]   (db)  at (0,-14.7) {寫入 \code{events.db}\\（機率、警報、延遲）};
+
+\draw[arr] (s) -- (t);
+\draw[arr] (t) -- node[yn, right] {是：MQTT broker} (r);
+\draw[exc] (t) -- node[yn, above] {否} (q);
+\draw[exc] (q) |- (r);
+\draw[arr] (r) -- (g);
+\draw[arr] (g) -- node[yn, above] {是} (rs);
+\draw[arr] (rs) |- (b);
+\draw[arr] (g) -- node[yn, right] {否} (b);
+\draw[arr] (b) -- (w);
+\draw[arr] (w) -- node[yn, right] {是} (f);
+\draw[arr] (w.west) -- node[yn, above] {否} ++(-2.6,0) |- (s.west);
+\draw[arr] (f) -- (a);
+\draw[arr] (a) -- node[yn, above] {否} (off);
+\draw[arr] (off) |- (db.west);
+\draw[arr] (a) -- node[yn, right] {是} (o);
+\draw[arr] (o) -- node[yn, above] {否} (cue);
+\draw[arr] (cue) |- (db.east);
+\draw[arr] (o) -- node[yn, right] {是} (db);
+\draw[arr] (db.south) -- ++(0,-0.6) -- ++(-7.2,0) |- (s.west);
+
+% ---------------- 照護者迴路 ----------------
+\begin{scope}[xshift=11.5cm]
+\node[font=\bfseries] at (0,1.1) {照護者迴路};
+\node[term] (u)   at (0,0)     {照護者提問 $Q$};
+\node[dec]  (k)   at (0,-1.6)  {有 \code{GEMINI\_API\_KEY}？};
+\node[proc] (gm)  at (4.4,-3.2) {Gemini function calling\\（最多 5 輪）};
+\node[proc] (or)  at (0,-3.2)  {離線：關鍵字規則選工具};
+\node[proc] (tl)  at (0,-4.8)  {工具：事件查詢・統計・\\分布・知識檢索・週報};
+\node[dec]  (an)  at (0,-6.5)  {有異常日且\\尚未查知識？};
+\node[proc] (kb)  at (4.4,-6.5) {檢索「何時回診」知識卡};
+\node[proc] (ans) at (0,-8.2)  {組成回答＋出處};
+\node[dec]  (md)  at (0,-9.9)  {醫療相關？};
+\node[proc] (dis) at (4.4,-9.9) {附醫療免責聲明};
+\node[term] (out) at (0,-11.6) {回答／週報（儀表板、PDF）};
+
+\draw[arr] (u) -- (k);
+\draw[arr] (k) -- node[yn, right] {否} (or);
+\draw[arr] (k) -| node[yn, above, pos=0.25] {是} (gm);
+\draw[exc] (gm) -- node[yn, above] {呼叫失敗} (or);
+\draw[exc] ([yshift=0.2cm]gm.east) -- ++(0.6,0) -- node[yn, right, align=left, text width=2.3cm] {參數錯誤：\\回傳錯誤讓\\模型修正} ++(0,-0.4) -- ++(-0.6,0);
+\draw[arr] (gm) |- (tl.east);
+\draw[arr] (or) -- (tl);
+\draw[arr] (tl) -- (an);
+\draw[arr] (an) -- node[yn, above] {是（離線）} (kb);
+\draw[arr] (kb) |- (ans.east);
+\draw[arr] (an) -- node[yn, right] {否} (ans);
+\draw[arr] (ans) -- (md);
+\draw[arr] (md) -- node[yn, above] {是} (dis);
+\draw[arr] (dis) |- (out.east);
+\draw[arr] (md) -- node[yn, right] {否} (out);
+\end{scope}
+\end{tikzpicture}}

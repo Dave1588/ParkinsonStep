@@ -1,0 +1,46 @@
+% 系統架構圖（TikZ）：①–⑧ 對應作業規範模組
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw=azblue!70!black, rounded corners=3pt, fill=white, align=center,
+              minimum height=1.3cm, text width=3.1cm, inner sep=4pt},
+  user/.style={box, fill=gray!8, text width=2.6cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!70},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center},
+]
+% 使用者 ①
+\node[user] (pat) at (0,2.4) {\circled{1} 患者\\虛擬鞋墊\\{\scriptsize Daphnet 64 Hz 重播}};
+\node[user] (cg)  at (0,-2.4) {\circled{1} 照護者／\\物理治療師};
+% 即時迴路
+\node[box] (da) at (4.6,2.4) {\circled{4} Data Acquisition\\{\scriptsize MQTT 訂閱／佇列退回}\\{\scriptsize SQLite 事件資料庫}};
+\node[box] (ae) at (9.0,2.4) {\circled{5} Analytics Engine\\{\scriptsize 28 特徵 $\rightarrow$ Random Forest}\\{\scriptsize $\rightarrow$ 因果平滑 $\rightarrow$ 門檻}};
+\node[box] (de) at (13.4,2.4) {\circled{7} Decision\\{\scriptsize 警報開始 $\rightarrow$ 提示一次}};
+\node[user] (cue) at (13.4,4.6) {震動／語音提示};
+% 照護者迴路
+\node[box] (ag) at (4.6,-2.4) {\circled{3} Planner \& Reasoning\\Agent\\{\scriptsize 意圖 $\rightarrow$ 選工具 $\rightarrow$ 多步呼叫}\\{\scriptsize Gemini／離線規則}};
+\node[box] (st) at (9.0,-0.4) {\circled{5} 照護統計\\{\scriptsize 次數・時段／情境分布}\\{\scriptsize Isolation Forest 異常日}};
+\node[box] (dk) at (9.0,-3.6) {\circled{6} Domain Knowledge\\{\scriptsize 14 張知識卡（DOI 查證）}\\{\scriptsize TF-IDF 檢索}};
+\node[box] (rec) at (13.4,-2.0) {\circled{7} Recommendation\\{\scriptsize 統計＋知識 $\rightarrow$ 建議}\\{\scriptsize 出處・醫療免責}};
+\node[box] (out) at (17.6,-2.0) {\circled{8} Output\\{\scriptsize Streamlit 儀表板}\\{\scriptsize 週報 PDF}};
+% 迴路底色
+\begin{scope}[on background layer]
+  \node[fill=rtloop, rounded corners=6pt, inner sep=7pt, fit=(pat)(da)(ae)(de)(cue),
+        label={[font=\scriptsize\bfseries, text=orange!60!black, anchor=north west]north west:即時迴路（$<1$ s，無 LLM）}] {};
+  \node[fill=cgloop, rounded corners=6pt, inner sep=7pt, fit=(cg)(ag)(st)(dk)(rec)(out),
+        label={[font=\scriptsize\bfseries, text=azblue, anchor=south west]south west:照護者迴路（數秒可接受）}] {};
+\end{scope}
+% 箭頭
+\draw[arr] (pat) -- node[lab, above=2pt] {\circled{2} IMU 串流\\MQTT} (da);
+\draw[arr] (da) -- node[lab, above=2pt] {2 s 視窗\\每 0.5 s} (ae);
+\draw[arr] (ae) -- node[lab, above=2pt] {$\bar p_n\ge\theta$} (de);
+\draw[arr] (de) -- (cue);
+\draw[arr] (cue) -| (pat);
+\draw[arr] (cg) -- node[lab, above=2pt] {\circled{2} 自然語言\\提問} (ag);
+\draw[arr] (ag) -- (st);
+\draw[arr] (ag) -- (dk);
+\draw[arr] (st) -- (rec);
+\draw[arr] (dk) -- (rec);
+\draw[arr] (rec) -- (out);
+\draw[arr] (out.south) -- ++(0,-2.0) -| node[lab, pos=0.25, below=2pt] {回答・週報} (cg.south);
+\draw[arr, dashed] (da.south) -- node[lab, right, pos=0.45] {事件紀錄} (st.north west);
+\end{tikzpicture}}

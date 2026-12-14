@@ -1,0 +1,19 @@
+% 摘要：A–F
+\begin{abstract}
+\noindent
+\az{A}{Attention Getter}
+巴金森氏症（Parkinson's disease, PD）是全球增加最快的神經退化疾病，估計 2050 年患者將超過兩千五百萬人\citep{su2025projections}。步態凍結（Freezing of Gait, FoG）讓患者在轉身、通過門口或起步時「腳黏在地上」，是跌倒與失能的主因之一\citep{nutt2011fog,allen2013falls}。
+\az{B}{But}
+外部節律提示（cueing）可幫助患者跨出下一步，但持續開啟的節拍器會產生習慣化；按需提示（on-demand cueing）需要在凍結當下即時偵測，而現有研究多停留在離線的分類準確率，較少同時報告偵測延遲與每小時誤報，也缺少讓照護者理解長期凍結紀錄的介面。
+\az{C}{Cure}
+本研究提出 ParkinsonStep：一個結合「即時偵測迴路」與「照護者代理人迴路」的領域 AI 代理人。即時迴路不使用大型語言模型（LLM），只用 Random Forest 與因果平滑，在凍結發生時觸發一次震動或語音提示；照護者迴路由 LLM 或離線規則理解問題、呼叫統計與知識檢索工具，回答附出處與醫療免責。
+\az{D}{Development}
+系統以「虛擬鞋墊」用 64~Hz 重播 Daphnet 腳踝加速度並經 MQTT 傳輸，每 0.5 秒計算 28 個時域與頻域特徵（含 Freeze Index），模型機率經 4 視窗因果移動平均後與門檻比較；照護者端整合事件資料庫、Isolation Forest 異常日偵測與 14 張經 DOI 查證的知識卡。
+\az{E}{Experiments}
+我們在 Daphnet 資料集（\res{data/subjects} 位患者、\res{data/windows} 個視窗、\res{data/events} 次凍結事件）以 Leave-One-Subject-Out 驗證，比較 Freeze Index 門檻法、Logistic Regression、Random Forest 與完整系統，並同時報告視窗層級與事件層級指標。
+\az{F}{Findings}
+完整系統的 F1 為 \res{rfs/f1}、specificity 為 \res{rfs/spec}，均為四者最高；每小時誤報由 Random Forest 的 \res{rf/fah} 次降到 \res{rfs/fah} 次（門檻法 \res{fi/fah} 次），代價是事件偵測率由 \res{rf/evsens} 降為 \res{rfs/evsens}、偵測延遲中位數由 \res{rf/latmed} 秒增為 \res{rfs/latmed} 秒；系統處理延遲在毫秒等級，遠低於 1 秒的要求。結果顯示「誤報與及時性」的取捨才是按需提示的核心設計問題，而受試者間差異與仍偏高的誤報是邁向臨床使用前必須解決的限制。
+
+\medskip
+\noindent\textbf{關鍵詞：}步態凍結（Freezing of Gait）、巴金森氏症、穿戴式慣性感測器（IMU）、按需提示（on-demand cueing）、Random Forest、AI 代理人（AI Agent）
+\end{abstract}

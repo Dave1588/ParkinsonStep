@@ -1,0 +1,85 @@
+% Deep Research：5 Mindsets / 3 Controversies / 10 Deep Questions
+\section{深度研究（Deep Research）}
+\label{sec:deep}
+
+\subsection{五個核心思維模式（Five Mindsets）}
+
+\begin{enumerate}[label=\textbf{M\arabic*.},leftmargin=*]
+\item \textbf{凍結是陣發、受情境觸發的事件，不是持續狀態。}
+\emph{意義}：同一位患者大部分時間走得正常，凍結常在轉身、通過門口、起步、狹窄空間與雙重任務時突然出現，持續數秒\citep{giladi2008definition,nutt2011fog}；2026 年的 ICFOG 新定義仍強調其陣發性與異質性\citep{gilat2026definition}。
+\emph{證據}：轉身與雙重任務會顯著增加凍結\citep{spildooren2010dual}；臨床門診中常難以誘發，需要問卷或居家紀錄\citep{giladi2000fogq}。
+\emph{對設計的影響}：以「事件」而非「視窗」為評估單位（偵測率、延遲、誤報）；照護者端記錄凍結情境並提供分布統計。
+
+\item \textbf{藥效狀態（on/off）是理解凍結的前提。}
+\emph{意義}：多數凍結發生在藥效消退（off）時段，對 levodopa 有反應；少數在藥效期（on）也出現，處理方式不同\citep{schaafsma2003subtypes,nonnekes2015management}。
+\emph{證據}：Schaafsma 等人將凍結依型態與藥效反應分型\citep{schaafsma2003subtypes}；臨床處置建議先釐清 off/on 狀態再調整藥物或復健\citep{nonnekes2015management}。
+\emph{對設計的影響}：週報呈現時段分布（清晨、傍晚較多可能與藥效消退有關）；出現異常日時代理人建議回診，但不提供用藥建議，並附醫療免責。
+
+\item \textbf{外部提示能繞過受損的自動化步態控制，但應按需使用。}
+\emph{意義}：巴金森氏症損害自動化動作的執行，外部節律（聽覺、視覺、觸覺）讓患者改用注意力引導步伐\citep{lim2005cueing}。
+\emph{證據}：系統性回顧與居家提示訓練試驗（RESCUE）顯示提示可改善步速與步態相關活動\citep{lim2005cueing,nieuwboer2007rescue}；雷射鞋等視覺提示可減少凍結\citep{barthel2018laser}；持續提示有習慣化與依賴的疑慮，因此出現按需提示的觀點\citep{ginis2018cueing,bachlin2010wearable}。
+\emph{對設計的影響}：只在警報開始時提示一次；提示方式可選震動或語音\citep{sweeney2019review}。
+
+\item \textbf{凍結的臨床終點是跌倒，安全優先於準確率。}
+\emph{意義}：凍結是巴金森氏症反覆跌倒的重要預測因子\citep{allen2013falls}；運動訓練與居家環境改善能降低跌倒\citep{canning2015exercise,gillespie2012falls}；新近回顧進一步提出凍結的次級預防路徑\citep{tosserams2026prevention}。
+\emph{證據}：系統性回顧指出凍結與反覆跌倒高度相關\citep{allen2013falls}；隨機對照試驗中，運動整體未顯著降低跌倒率，但病情較輕的患者跌倒明顯較少\citep{canning2015exercise}；歐洲物理治療指引指出物理治療對步態、轉位與平衡相關活動有正面影響\citep{domingos2018guideline}。
+\emph{對設計的影響}：同時報告延遲與誤報；知識卡涵蓋居家防跌與物理治療；系統定位為「輔助」，不取代臨床判斷。
+
+\item \textbf{凍結有可量測的頻譜特徵，但必須和靜止狀態分開。}
+\emph{意義}：凍結時腿部出現 3--8~Hz 的顫抖，正常行走在 0.5--3~Hz，因此 Freeze Index 可作為客觀指標\citep{moore2008ambulatory}；但靜止站立時兩個頻帶都很小，比值不穩定\citep{bachlin2010wearable}。
+\emph{證據}：Moore 等人以腳踝 IMU 驗證 Freeze Index\citep{moore2008ambulatory}；Bächlin 等人加入總功率門檻並在 Daphnet 上實作即時提示\citep{bachlin2010wearable}。
+\emph{對設計的影響}：特徵包含各通道 Freeze Index 與 0.5--8~Hz 總功率；FI 門檻法作為經典 baseline；feature importance 用來檢查模型是否符合此領域知識。
+\end{enumerate}
+
+\subsection{三個最重要的專業爭論（Three Controversies）}
+
+\textbf{爭論一：凍結後「偵測」還是凍結前「預測」？}
+\begin{itemize}[leftmargin=*]
+  \item \emph{觀點 A（偵測）}：凍結起點標註明確、訊號特徵強，偵測已可達到實用的準確率，且提示能縮短凍結時間。
+  \item \emph{觀點 B（預測）}：等凍結發生才提示，患者可能已失去平衡；若能在凍結前數秒預警，就能真正預防跌倒。
+  \item \emph{證據}：大型公開競賽顯示偵測已可達高準確度與高特異度\citep{salomon2024contest}；新近框架主張步態動態變化可在凍結前數秒出現，並把研究焦點往凍結前期延伸\citep{hausdorff2026upstream}，但凍結前期仍缺乏一致的操作定義與實證。
+  \item \emph{共識與未解問題}：偵測已相對成熟，預測有潛力但尚未穩健；未解的是凍結前期（pre-FoG）的生理定義與跨患者的可預測性。本研究選擇偵測，並以延遲衡量及時性。
+\end{itemize}
+
+\textbf{爭論二：深度學習，還是手工特徵加傳統機器學習？}
+\begin{itemize}[leftmargin=*]
+  \item \emph{觀點 A（深度學習）}：在多中心、大規模資料上，深度模型能自動學習時序特徵，表現較佳；國際競賽與多中心研究都以深度模型取得良好的偵測與量化結果\citep{salomon2024contest,yang2026multicentre}。
+  \item \emph{觀點 B（手工特徵＋傳統 ML）}：凍結資料集小、患者少，深度模型容易過擬合；手工特徵可解釋、運算量小，適合低功耗鞋墊。
+  \item \emph{證據}：部分競賽優勝的深度學習模型換到新資料時表現明顯下降\citep{salomon2026leaderboard}；TCN 在 Daphnet 上的實驗室 F1 達 \lit{0.9999}，日常生活資料只剩 \lit{0.55}\citep{lin2026crossdataset}；以 14 個頻域特徵的輕量分類器則可在裝置上 0.7 秒內觸發提示\citep{lopes2025parcur}。本研究的 LOSO 結果也顯示，即使是傳統模型，受試者間差異也遠大於方法間差異（表~\ref{tab:subjects}）。
+  \item \emph{共識與未解問題}：資料量大時深度學習占優，且少量資料微調可改善外部表現\citep{yang2026multicentre}；但跨裝置、跨情境的泛化與可解釋性仍未解決。
+\end{itemize}
+
+\textbf{爭論三：持續提示，還是按需提示？}
+\begin{itemize}[leftmargin=*]
+  \item \emph{觀點 A（持續提示）}：節律提示的療效證據最多，且不需要偵測器，不會漏提示\citep{lim2005cueing,nieuwboer2007rescue}。
+  \item \emph{觀點 B（按需提示）}：持續提示會習慣化、依賴且惹人厭；只在凍結時提示可減少暴露、提高接受度\citep{ginis2018cueing,bachlin2010wearable}。
+  \item \emph{證據}：提示對步態的效果有系統性回顧與隨機試驗支持\citep{lim2005cueing,nieuwboer2007rescue}，但 2026 年的統合分析發現重複提示訓練與穿戴式節律刺激對凍結本身沒有顯著改善\citep{sun2026cueing,kim2026ras,wu2026wearable}；按需提示的證據多來自小樣本研究，效果取決於偵測器：Cue2walk 的 sensitivity 由標準設定的 28.2\% 提升到個人化後的 89.1\%\citep{vanderlaan2026cue2walk}。
+  \item \emph{共識與未解問題}：提示能改善步態已是共識，對凍結本身的效果仍不確定；領域正走向個人化的按需策略\citep{gulke2026whatsnew}，但缺乏長期、以跌倒為終點的大型試驗。本研究的取捨表（表~\ref{tab:threshold}）正是在量化「偵測器的錯誤」對按需提示的影響。
+\end{itemize}
+
+\subsection{十個深度理解問題（Ten Deep Questions）}
+
+下列問題用來分辨真正理解與死記硬背，每題附參考答案要點。
+
+\begin{enumerate}[label=\textbf{Q\arabic*.},leftmargin=*]
+\item \textbf{〔Why〕}為什麼 Freeze Index 要用 3--8~Hz 除以 0.5--3~Hz，而不是只看 3--8~Hz 的功率？
+\emph{要點}：比值同時捕捉「顫抖上升」與「步態節律消失」，且對個人步伐強度不敏感；只看高頻功率會把快走、跑步誤判為凍結。
+\item \textbf{〔What-if〕}如果患者只是停下來站著等紅燈，Freeze Index 會怎樣？系統要怎麼處理？
+\emph{要點}：兩個頻帶都接近 0，比值不穩定、可能很大；需以 0.5--8~Hz 總功率門檻排除靜止（Bächlin 等人的做法），本系統把總功率也放進特徵。
+\item \textbf{〔Trade-off〕}把平滑從 2 秒加長到 6 秒，誤報與延遲會如何變化？對誰比較好？
+\emph{要點}：誤報減少、偵測率下降、延遲增加（表~\ref{tab:smoothing}）；跌倒風險高的患者寧可多誤報，較少跌倒、在意干擾的患者可接受較長平滑。
+\item \textbf{〔Failure Case〕}什麼情況下本系統一定會漏偵？
+\emph{要點}：完全不動型（akinetic）凍結缺乏 3--8~Hz 顫抖；短於一個視窗的凍結；感測器鬆脫或擺放改變（\code{mean\_fwd} 的疑慮）。
+\item \textbf{〔Evidence〕}為什麼視窗層級 sensitivity 只有約 0.4，卻仍可說系統有用？
+\emph{要點}：一次凍結延續多個視窗，提示只需在凍結初期出現一次；事件層級偵測率才是使用者感受，但必須同時看延遲與誤報。
+\item \textbf{〔Comparison〕}Leave-One-Subject-Out 與隨機切分視窗的 k-fold，結果為何差很多？
+\emph{要點}：隨機切分讓同一患者相鄰、高度相關的視窗同時出現在訓練與測試，等於資料洩漏；LOSO 才能估計對新患者的表現。
+\item \textbf{〔Design Decision〕}為什麼不讓 LLM 判斷「現在是否凍結」？
+\emph{要點}：需要 $<1$ 秒、確定性、可離線；LLM 延遲與輸出不確定，且無法用 LOSO 驗證。LLM 適合照護者端的理解與解釋。
+\item \textbf{〔Design Decision〕}為什麼提示只在警報開始時發一次，而不是警報期間持續震動？
+\emph{要點}：持續提示會習慣化；凍結初期一次節律提示即可幫助起步，也降低誤報時的干擾。
+\item \textbf{〔Real-world〕}把本系統放到居家使用，最可能先遇到的三個問題是什麼？
+\emph{要點}：居家活動（坐、做家事）比實驗室多樣，誤報可能增加；感測器穿戴位置每天不同；長時間使用的電量與無線延遲。
+\item \textbf{〔Why / Evidence〕}照護者週報為何要呈現時段分布，而不只是總次數？
+\emph{要點}：凍結常與藥效消退有關，清晨或服藥前後增加是調整用藥的線索；但系統只提供紀錄與回診建議，不做醫療判斷。
+\end{enumerate}

@@ -1,0 +1,72 @@
+% 附錄：A2Z 對照與重現方式
+\section{A2Z 結構對照表}
+\label{app:a2z}
+
+本文各段開頭以 {\sffamily\bfseries\color{azblue}[字母]} 標示對應的 A2Z 項目，下表供逐項檢核。
+
+\begin{longtable}{>{\sffamily\bfseries\color{azblue}}l l l}
+\toprule
+\normalfont 字母 & 項目 & 位置 \\
+\midrule
+\endhead
+A & Attention Getter（研究動機） & 摘要 \\
+B & But（挑戰與缺口） & 摘要 \\
+C & Cure（核心解決方案） & 摘要 \\
+D & Development（方法設計） & 摘要 \\
+E & Experiments（實驗驗證） & 摘要 \\
+F & Findings（主要發現） & 摘要 \\
+\midrule
+G & General（研究背景） & 第~\ref{sec:intro} 節 \\
+H & However（現有挑戰） & 第~\ref{sec:intro} 節 \\
+I & In Literature（既有研究） & 第~\ref{sec:intro} 節 \\
+J & Judgement（批判分析） & 第~\ref{sec:intro} 節 \\
+K & Keypoint（主要貢獻） & 第~\ref{sec:intro} 節 \\
+L & List the Organization（文章架構） & 第~\ref{sec:intro} 節 \\
+\midrule
+M & Methods（既有方法分類） & 第~\ref{sec:related} 節 \\
+N & New Proposed（近期趨勢） & 第~\ref{sec:related} 節 \\
+O & Organize（比較與文獻整理表） & 第~\ref{sec:related} 節、表~\ref{tab:compare}、表~\ref{tab:articles} \\
+\midrule
+--- & Deep Research（5 思維／3 爭論／10 問題） & 第~\ref{sec:deep} 節 \\
+\midrule
+PA & Aim / Statement（問題定義） & 第~\ref{sec:proposed} 節、式~\eqref{eq:objective} \\
+PB & Based On（理論基礎） & 第~\ref{sec:proposed} 節 \\
+PC & Cure / Cause（原因與解法） & 表~\ref{tab:cause} \\
+PD & Design（整體架構） & 圖~\ref{fig:architecture} \\
+PE & Paper Elements（符號） & 表~\ref{tab:notation} \\
+PF & Formulation（數學模型） & 式~\eqref{eq:smoothing}、\eqref{eq:latency} \\
+PG & Graph（流程圖） & 圖~\ref{fig:flowchart} \\
+PH & How（核心機制） & 第~\ref{sec:proposed} 節 \\
+PI & Implementation（演算法） & 演算法~\ref{alg:live}--\ref{alg:loso} \\
+PJ & Jump to an Example（範例） & 第~\ref{sec:proposed} 節 \\
+PK & Key Points（主要創新） & 第~\ref{sec:proposed} 節 \\
+PL & Later How（驗證規劃） & RQ1--RQ3 \\
+PM & Math（複雜度與延遲分析） & 第~\ref{sec:proposed} 節 \\
+\midrule
+Q & Quality \& Quantity（指標） & 第~\ref{sec:exp} 節 \\
+R & Related Methods（比較方法） & 第~\ref{sec:exp} 節 \\
+S & Simulation Setup（實驗設定） & 第~\ref{sec:exp} 節 \\
+T & Tuning Parameters（參數分析） & 表~\ref{tab:threshold}--\ref{tab:window}、圖~\ref{fig:sweeps} \\
+U & Useful Results（主要結果） & 表~\ref{tab:baselines}、\ref{tab:subjects}、\ref{tab:importance}；圖~\ref{fig:baselines}--\ref{fig:importance} \\
+V & Verify Effectiveness（驗證） & 第~\ref{sec:exp} 節 RQ1--RQ3 \\
+\midrule
+W & What Proposed（研究回顧） & 第~\ref{sec:conclusion} 節 \\
+X & eXcel（方法優勢） & 第~\ref{sec:conclusion} 節 \\
+Y & Yields（主要成果） & 第~\ref{sec:conclusion} 節 \\
+Z & Zen（限制與未來研究） & 第~\ref{sec:conclusion} 節 \\
+\bottomrule
+\end{longtable}
+
+\section{重現方式}
+\label{app:repro}
+
+程式碼、資料下載腳本與全部結果位於專題 GitHub repository（README.md 與 DESIGN.md 有完整說明）。
+
+\begin{verbatim}
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m src.build_features    # 下載 Daphnet、計算特徵
+.venv\Scripts\python -m experiments.run_all   # 全部實驗 -> results/
+.venv\Scripts\python -m experiments.paper_tex # 本文的數字與表 -> paper/generated/
+.venv\Scripts\python -m pytest                # 測試（含論文數字一致性檢查）
+\end{verbatim}

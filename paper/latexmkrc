@@ -1,0 +1,2 @@
+# Overleaf 與本機 latexmk 都會讀這個檔：強制用 XeLaTeX（xeCJK 需要）
+$pdf_mode = 5;
