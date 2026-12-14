@@ -32,6 +32,7 @@ joblib==1.6.0
 jsonschema==4.26.0
 jsonschema-specifications==2025.9.1
 kiwisolver==1.5.1
+lxml==6.2.1
 markdown-it-py==4.3.0
 MarkupSafe==3.0.4
 matplotlib==3.11.2
@@ -59,6 +60,7 @@ pytest==9.2.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 python-multipart==0.0.34
+python-pptx==1.0.2
 PyYAML==6.0.4
 referencing==0.37.0
 requests==2.34.2
@@ -83,3 +85,4 @@ urllib3==2.8.0
 uvicorn==0.56.0
 watchdog==7.1.1
 websockets==15.0.1
+xlsxwriter==3.3.6

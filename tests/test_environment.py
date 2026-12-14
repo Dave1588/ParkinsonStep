@@ -14,6 +14,7 @@ IMPORT_NAMES = {
     "paho-mqtt": "paho.mqtt",
     "google-genai": "google.genai",
     "python-dotenv": "dotenv",
+    "python-pptx": "pptx",
 }
 
 

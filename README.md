@@ -68,6 +68,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m src.agent --report                         # 本週週報 → reports/weekly_report_<日期>.md／.pdf
 .venv\Scripts\python -m src.knowledge "鞋墊的震動提示有用嗎？"        # 知識卡檢索前 3 名與出處
 .venv\Scripts\python -m src.agent.simulate                         # 重新產生 4 週模擬照護紀錄（--end YYYY-MM-DD、--seed）
+.venv\Scripts\python -m slides.build_deck                          # 課堂簡報 → slides/ParkinsonStep.pptx（數字與圖取自 results/）
 ```
 
 **測試**：
