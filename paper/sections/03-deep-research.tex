@@ -70,7 +70,7 @@
 \emph{要點}：誤報減少、偵測率下降、延遲增加（表~\ref{tab:smoothing}）；跌倒風險高的患者寧可多誤報，較少跌倒、在意干擾的患者可接受較長平滑。
 \item \textbf{〔Failure Case〕}什麼情況下本系統一定會漏偵？
 \emph{要點}：完全不動型（akinetic）凍結缺乏 3--8~Hz 顫抖；短於一個視窗的凍結；感測器鬆脫或擺放改變（\code{mean\_fwd} 的疑慮）。
-\item \textbf{〔Evidence〕}為什麼視窗層級 sensitivity 只有約 0.4，卻仍可說系統有用？
+\item \textbf{〔Evidence〕}為什麼視窗層級 sensitivity 只有 \res{rfs/sens}，卻仍可說系統有用？
 \emph{要點}：一次凍結延續多個視窗，提示只需在凍結初期出現一次；事件層級偵測率才是使用者感受，但必須同時看延遲與誤報。
 \item \textbf{〔Comparison〕}Leave-One-Subject-Out 與隨機切分視窗的 k-fold，結果為何差很多？
 \emph{要點}：隨機切分讓同一患者相鄰、高度相關的視窗同時出現在訓練與測試，等於資料洩漏；LOSO 才能估計對新患者的表現。

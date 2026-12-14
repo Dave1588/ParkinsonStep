@@ -7,7 +7,7 @@ report of the same run), not recomputed from the CSVs.
 import re
 from pathlib import Path
 
-from experiments.paper_tex import macros, render, unmatched_decimals
+from experiments.paper_tex import RESULT_FIGURES, macros, render, unmatched_decimals
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
@@ -31,6 +31,13 @@ def test_macros_format_headline_results_as_in_summary():
     assert m["data/events"] == "208"
 
 
+def test_best_threshold_is_derived_from_the_sweep_not_hard_coded():
+    m = macros(RESULTS)
+    assert m["thrbest/value"] == "0.35"  # highest F1 in summary.md's threshold table
+    assert m["thrbest/f1"] == "0.547"
+    assert m["thrbest/fah"] == "58.4"
+
+
 def test_committed_results_tex_is_up_to_date_with_results():
     committed = (ROOT / "paper" / "generated" / "results.tex").read_text(encoding="utf-8")
     assert committed == render(RESULTS), "rerun: python -m experiments.paper_tex"
@@ -44,6 +51,10 @@ def test_unmatched_decimals_flags_hand_typed_numbers_not_in_results():
 def test_numbers_quoted_from_literature_are_marked_and_not_checked():
     text = r"文獻的實驗室 F1 為 \lit{0.9999}、ICC \lit{0.886}，但本文抄錯成 0.478。"
     assert unmatched_decimals(text, RESULTS) == ["0.478"]
+
+
+def test_result_keys_are_not_mistaken_for_hand_typed_numbers():
+    assert unmatched_decimals(r"\res{thr0.478/f1} 與 \res{win12.34/fah}", RESULTS) == []
 
 
 def _paper_text() -> str:
@@ -64,7 +75,6 @@ def test_paper_has_no_hand_typed_decimal_missing_from_results():
 
 
 def test_paper_figures_are_copies_of_current_result_figures():
-    for name in ["baselines.png", "confusion_matrices.png", "feature_importance.png",
-                 "sweep_threshold.png", "sweep_smoothing.png", "sweep_window.png"]:
+    for name in RESULT_FIGURES:
         copy = ROOT / "paper" / "figures" / name
         assert copy.read_bytes() == (RESULTS / name).read_bytes(), f"rerun: python -m experiments.paper_tex ({name})"

@@ -28,11 +28,11 @@ ML 方法的門檻皆為 $\theta=0.5$。依專題範圍，本研究不自行訓�
 \az{T}{Tuning Parameters}
 參數分析只用來呈現取捨，主結果的參數在看結果前已固定，不回頭挑選最佳值。
 
-\textbf{機率門檻 $\theta$}（表~\ref{tab:threshold}、圖~\ref{fig:sweeps}a）。門檻由 0.10 提高到 0.90 時，事件偵測率由 \res{thr0.1/evsens} 降到 \res{thr0.9/evsens}，每小時誤報由 \res{thr0.1/fah} 次降到 \res{thr0.9/fah} 次。F1 在 $\theta=0.35$ 時最高（\res{thr0.35/f1}，事件偵測率 \res{thr0.35/evsens}、延遲中位數 \res{thr0.35/latmed} 秒、每小時誤報 \res{thr0.35/fah} 次），高於主結果 $\theta=0.5$ 的 \res{thr0.5/f1}。但 0.35 是\textbf{看過結果之後}才知道的最佳值，若拿來當主結果等於用測試資料調參，會高估表現，因此本文仍以事前固定的 0.5 為主結果；這張表的用途是說明在實際使用時，可依患者對「漏提示」與「錯誤震動」的容忍度調整門檻（例如以 0.5 為起點，誤報約為 0.35 時的一半）。
+\textbf{機率門檻 $\theta$}（表~\ref{tab:threshold}、圖~\ref{fig:sweeps}a）。門檻由 0.10 提高到 0.90 時，事件偵測率由 \res{thr0.1/evsens} 降到 \res{thr0.9/evsens}，每小時誤報由 \res{thr0.1/fah} 次降到 \res{thr0.9/fah} 次。F1 在 $\theta=\res{thrbest/value}$ 時最高（\res{thrbest/f1}，事件偵測率 \res{thrbest/evsens}、延遲中位數 \res{thrbest/latmed} 秒、每小時誤報 \res{thrbest/fah} 次），高於主結果 $\theta=0.5$ 的 \res{thr0.5/f1}。但 \res{thrbest/value} 是\textbf{看過結果之後}才知道的最佳值，若拿來當主結果等於用測試資料調參，會高估表現，因此本文仍以事前固定的 0.5 為主結果；這張表的用途是說明在實際使用時，可依患者對「漏提示」與「錯誤震動」的容忍度調整門檻（例如 0.5 的每小時誤報 \res{thr0.5/fah} 次，約為 \res{thrbest/value} 時 \res{thrbest/fah} 次的一半）。
 
 \begin{table}[htbp]
 \centering\small
-\caption{機率門檻的取捨（RF + smoothing，$k=4$，LOSO 合併）。0.5 為事前固定的主結果；0.35 的 F1 最高，但為事後得知。}
+\caption{機率門檻的取捨（RF + smoothing，$k=4$，LOSO 合併）。0.5 為事前固定的主結果；\res{thrbest/value} 的 F1 最高，但為事後得知。}
 \label{tab:threshold}
 \restablethreshold
 \end{table}
@@ -115,7 +115,7 @@ ML 方法的門檻皆為 $\theta=0.5$。依專題範圍，本研究不自行訓�
 \label{fig:importance}
 \end{figure}
 
-\textbf{系統處理延遲}。即時 Demo 每個視窗都記錄端到端處理延遲。2026 年 12 月 14 日以 \code{python -m src.stream.demo --subject S01 --speed 10}（S01 的 3 分鐘資料、10 倍速、經 MQTT）單次實測：357 個視窗、3 次提示（皆碰到真實凍結），處理延遲 p50 為 8.1~ms、p95 為 11.0~ms、最大 45.3~ms；同日另一次執行為 p50 8.1~ms、p95 10.0~ms、最大 37.0~ms，可見數字隨執行略有變動，但都比 1 秒的要求低兩個數量級以上。此數字不在 \code{results/} 中，屬單機單次量測，不含藍牙等無線傳輸與實體震動馬達。
+\textbf{系統處理延遲}。即時 Demo 每個視窗都記錄端到端處理延遲。2026 年 12 月 14 日以 \code{python -m src.stream.demo --subject S01 --speed 10}（S01 的 3 分鐘資料、10 倍速、經 MQTT）單次實測：357 個視窗、3 次提示（皆碰到真實凍結），處理延遲 p50 為 \lit{8.1}~ms、p95 為 \lit{11.0}~ms、最大 \lit{45.3}~ms；同日另一次執行（DESIGN.md §11.5）為 p50 \lit{8.1}~ms、p95 \lit{10.0}~ms、最大 \lit{37.0}~ms，可見數字隨執行略有變動，但都比 1 秒的要求低兩個數量級以上。此數字不在 \code{results/} 中（以 \code{\textbackslash lit} 標示），屬單機單次量測，可用上述指令重現但每次略有差異，不含藍牙等無線傳輸與實體震動馬達。
 
 \az{V}{Verify Effectiveness}
 \begin{itemize}[leftmargin=*]

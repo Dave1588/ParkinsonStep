@@ -79,7 +79,7 @@ Freeze Index\citep{moore2008ambulatory}與總功率\citep{bachlin2010wearable}�
 \mathrm{FI}_{ch} = \frac{P_{ch}[3,8)}{P_{ch}[0.5,3)},\qquad
 P^{\text{total}}_{ch} = P_{ch}[0.5,3) + P_{ch}[3,8).
 \end{equation}
-每個通道另取平均、標準差與峰度，共 $4\times7=28$ 個特徵。偵測模型輸出 $p_n = M(\boldsymbol{\phi}(w_n))$，在同一個連續片段（起點為 $n_0$）內做因果移動平均並與門檻比較：
+每個通道的 7 個特徵為平均、標準差、峰度、$P_{ch}[0.5,3)$（行走頻帶功率）、$P_{ch}[3,8)$（凍結頻帶功率）、$P^{\text{total}}_{ch}$ 與 $\mathrm{FI}_{ch}$，共 $4\times7=28$ 個特徵。偵測模型輸出 $p_n = M(\boldsymbol{\phi}(w_n))$，在同一個連續片段（起點為 $n_0$）內做因果移動平均並與門檻比較：
 \begin{equation}
 \bar p_n = \frac{1}{n-m_n+1}\sum_{j=m_n}^{n} p_j,\quad m_n=\max(n_0,\,n-k+1),\qquad
 a_n = [\bar p_n \ge \theta],\qquad c_n = a_n\wedge\neg a_{n-1}.

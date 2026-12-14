@@ -14,7 +14,7 @@
 \az{Z}{Zen: Limitations \& Future Work}
 \textbf{限制。}
 \begin{enumerate}[label=(\arabic*),leftmargin=*]
-  \item \textbf{誤報仍偏高}：每小時約 30 次誤報（約每兩分鐘一次錯誤震動）對日常使用而言仍太多。實際使用時可依患者調整門檻：表~\ref{tab:threshold} 顯示提高門檻可大幅減少誤報（$\theta=0.6$ 時 \res{thr0.6/fah} 次／小時），代價是事件偵測率降為 \res{thr0.6/evsens}；合適的平衡點應由患者與治療師依其跌倒風險共同決定。
+  \item \textbf{誤報仍偏高}：每小時 \res{rfs/fah} 次誤報（約每兩分鐘一次錯誤震動）對日常使用而言仍太多。實際使用時可依患者調整門檻：表~\ref{tab:threshold} 顯示提高門檻可大幅減少誤報（$\theta=0.6$ 時 \res{thr0.6/fah} 次／小時），代價是事件偵測率降為 \res{thr0.6/evsens}；合適的平衡點應由患者與治療師依其跌倒風險共同決定。
   \item \textbf{泛化有限}：Daphnet 只有 10 位患者且在實驗室內錄製，各受試者 sensitivity 差異很大（表~\ref{tab:subjects}），不能宣稱可泛化到一般患者或居家環境；文獻顯示 Daphnet 上的高分換到日常生活資料會大幅下降\citep{lin2026crossdataset}。
   \item \textbf{特徵可能反映擺放而非步態}：\code{mean\_fwd} 居 feature importance 之首，可能只是感測器擺放角度在受試者間不同；若是如此，換一位患者或重新穿戴就會影響表現。
   \item \textbf{偵測而非預測}：本系統是在凍結後盡快偵測（延遲中位數 \res{rfs/latmed} 秒），尚不能在凍結前預警。
