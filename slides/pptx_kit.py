@@ -33,6 +33,7 @@ def blank_slide(prs, background: str | None = None):
 def style_run(run, face: str, size: float, bold: bool, color: str, italic: bool = False) -> None:
     font = run.font
     font.name, font.size, font.bold, font.italic = face, Pt(size), bold, italic
+    run._r.get_or_add_rPr().set("lang", "zh-TW")
     font.color.rgb = rgb(color)
     rpr = run._r.get_or_add_rPr()
     ea = rpr.find(qn("a:ea"))
@@ -65,6 +66,13 @@ def _bullet(paragraph, char: str, color: str, indent_in: float) -> None:
     ppr.append(ppr.makeelement(qn("a:buChar"), {"char": char}))
 
 
+def _cjk_line_breaks(paragraph) -> None:
+    """Traditional Chinese line breaking: no closing bracket or comma at the start of a line."""
+    ppr = paragraph._p.get_or_add_pPr()
+    ppr.set("eaLnBrk", "1")
+    ppr.set("hangingPunct", "1")
+
+
 def text(slide, x, y, w, h, paras, *, face="Arial", size=16, color="2D2D2D", bold=False, align=LEFT,
          anchor=TOP, space_after=0, bullet=None, bullet_color=None, indent=0.25, margin=0.04,
          line_spacing=None):
@@ -81,6 +89,7 @@ def text(slide, x, y, w, h, paras, *, face="Arial", size=16, color="2D2D2D", bol
         p.space_after = Pt(space_after)
         if line_spacing:
             p.line_spacing = line_spacing
+        _cjk_line_breaks(p)
         for chunk, opts in ([(para, {})] if isinstance(para, str) else para):
             run = p.add_run()
             run.text = chunk

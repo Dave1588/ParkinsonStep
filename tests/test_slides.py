@@ -6,16 +6,24 @@ import pytest
 from pptx import Presentation
 
 from experiments.paper_tex import macros
-from slides.build_deck import build
+from slides.build_deck import THEMES, build
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.fixture(scope="module")
-def deck(tmp_path_factory):
-    out = tmp_path_factory.mktemp("deck") / "deck.pptx"
-    build(out)
+@pytest.fixture(scope="module", params=sorted(THEMES))
+def deck(request, tmp_path_factory):
+    """Every visual style (A, B, C) carries the same content, numbers and figures."""
+    out = tmp_path_factory.mktemp("deck") / f"deck-{request.param}.pptx"
+    build(request.param, out)
     return Presentation(out)
+
+
+def test_each_style_has_its_own_output_file():
+    from slides.build_deck import output_path
+    paths = {output_path(name) for name in THEMES}
+    assert len(paths) == len(THEMES) == 3
+    assert output_path("a").name == "ParkinsonStep.pptx"
 
 
 def _texts(slide) -> list[str]:

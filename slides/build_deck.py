@@ -1,11 +1,12 @@
 """Build the class presentation slides/ParkinsonStep.pptx (ticket 10).
 
-    python -m slides.build_deck
+    python -m slides.build_deck          # all three styles
+    python -m slides.build_deck b        # one style: a, b or c
 
 Every experimental number comes from results/ through experiments.paper_tex.macros(), the same
 source as the paper, and the result figures are the PNGs written by experiments.run_all.
-Design: communication-first academic style (white, navy/blue, one typeface, action titles,
-breadcrumb header and page numbers). Screenshots in slides/assets/ were captured from the
+The three visual styles (slides/themes.py) share every slide's content; a theme owns colour, type
+and the slide frame. Style A is slides/ParkinsonStep.pptx, B and C get a -B / -C suffix. Screenshots in slides/assets/ were captured from the
 Streamlit dashboard on 2026-12-14 (S01, 10x, MQTT; caregiver data are simulated).
 """
 
@@ -18,19 +19,15 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Inches, Pt
 
 from experiments.paper_tex import MAIN, MAIN_THRESHOLD, macros
-from slides.pptx_kit import (BOTTOM, CENTER, LEFT, MIDDLE, RIGHT, arrow, blank_slide, image_ratio, labelled,
-                             new_presentation, notes, picture, rect, rgb, shape, style_chart_font, style_run, table, text)
+from slides import pptx_kit as kit
+from slides.pptx_kit import (BOTTOM, CENTER, LEFT, MIDDLE, RIGHT, arrow, blank_slide, image_ratio,
+                             new_presentation, notes, picture, rect, rgb, shape, style_chart_font, style_run)
+from slides.themes import THEMES, Theme
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "results"
 ASSETS = Path(__file__).resolve().parent / "assets"
-OUTPUT = Path(__file__).resolve().parent / "ParkinsonStep.pptx"
-
-# palette: primary navy, accent blue, one highlight (yellow) for the key finding
-NAVY, BLUE, INK, MUTED, RULE = "1F4E79", "2E75B6", "2D2D2D", "6B6B6B", "CCCCCC"
-HI, HI_LINE, PALE, CRUMB = "FFF2CC", "E6C800", "EEF4FA", "F0F4F8"
-FONT, MONO = "Arial", "Consolas"
-SECTIONS = ["動機", "文獻", "方法", "實驗", "結論"]
+MONO = "Consolas"
 
 TITLE = "ParkinsonStep"
 SUBTITLE = "以腳踝慣性感測器即時偵測巴金森氏症步態凍結並按需提示的 AI 代理人"
@@ -41,8 +38,11 @@ DATA_SOURCE = "Daphnet FoG（10 位患者，Leave-One-Subject-Out）；results/"
 # Processing latency of the live stream is a single measured run, not part of results/; these are the
 # paper's figures (paper/sections/05-experiments.tex, 2026-12-14, S01, 10x, MQTT). Keep them in step.
 LATENCY_MS = {"p50": "8.1", "p95": "11.0", "max": "45.3"}
-GRID = "E5E7EB"     # chart gridlines
-DIMMED = "A9B4C2"   # de-emphasised bars and lines
+
+
+def output_path(theme: str) -> Path:
+    suffix = "" if theme == "a" else f"-{theme.upper()}"
+    return Path(__file__).resolve().parent / f"ParkinsonStep{suffix}.pptx"
 
 
 def numbers() -> dict[str, str]:
@@ -51,59 +51,81 @@ def numbers() -> dict[str, str]:
 
 
 class Deck:
-    def __init__(self):
+    def __init__(self, theme: Theme):
+        self.t = theme
         self.prs = new_presentation()
         self.m = numbers()
 
     # -- frame ---------------------------------------------------------------------------------
     def content(self, section: str, title: str, speaker_notes: str = ""):
-        s = blank_slide(self.prs, "FFFFFF")
-        rect(s, 0, 0, 10, 0.3, fill=CRUMB)
-        x = 0.5
-        for name in SECTIONS:
-            on = name == section
-            text(s, x, 0.02, 1.0, 0.26, [name], size=10, bold=on, color=BLUE if on else MUTED,
-                 anchor=MIDDLE, margin=0)
-            if on:
-                rect(s, x, 0.27, 0.42, 0.03, fill=BLUE)
-            x += 1.0
-        text(s, 6.5, 0.02, 3.0, 0.26, [TITLE], size=10, color=MUTED, align=RIGHT, anchor=MIDDLE, margin=0)
-        text(s, 0.5, 0.4, 9.0, 0.9, [title], size=22, bold=True, color=NAVY, anchor=MIDDLE, line_spacing=1.0)
-        page = len(self.prs.slides)
-        text(s, 8.9, 5.27, 0.6, 0.25, [str(page)], size=11, color=MUTED, align=RIGHT, margin=0)
+        s = blank_slide(self.prs, self.t.background)
+        self.t.draw_frame(s, section, title, len(self.prs.slides))
         if speaker_notes:
             notes(s, speaker_notes)
         return s
 
+    # kit primitives in the theme's typeface
+    def text(self, s, *args, **kw):
+        kw.setdefault("face", self.t.font)
+        return kit.text(s, *args, **kw)
+
+    def labelled(self, s, *args, **kw):
+        kw.setdefault("face", self.t.font)
+        return kit.labelled(s, *args, **kw)
+
+    def table(self, s, *args, **kw):
+        kw.setdefault("face", self.t.font)
+        kw.setdefault("header_fill", self.t.primary)
+        kw.setdefault("body_color", self.t.ink)
+        kw.setdefault("rule", self.t.rule)
+        return kit.table(s, *args, **kw)
+
+    def rect(self, s, x, y, w, h, **kw):
+        """Plain rectangle; panels (not thin rules or bars) get rounded corners in a rounded theme."""
+        if self.t.rounded and min(w, h) > 0.3:
+            return shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, y, w, h, radius=0.08, **kw)
+        return rect(s, x, y, w, h, **kw)
+
+    def unit_axes(self, chart) -> None:
+        """Value axis 0–1 in steps of 0.25, light gridlines, small slide-font tick labels."""
+        axis = chart.value_axis
+        axis.minimum_scale, axis.maximum_scale, axis.major_unit = 0, 1, 0.25
+        axis.major_gridlines.format.line.color.rgb = rgb(self.t.grid)
+        for ax in (chart.category_axis, chart.value_axis):
+            ax.tick_labels.font.size = Pt(11)
+            style_chart_font(ax.tick_labels.font, self.t.font, self.t.ink)
+
     def cite(self, s, line: str, y: float = 5.27, w: float = 8.2):
-        text(s, 0.5, y, w, 0.25, [line], size=10, color=MUTED, margin=0)
+        self.t.draw_cite(s, line, y, w)
 
     def bullets(self, s, x, y, w, h, items, size=15, space=6):
         paras = []
         for item in items:
             paras.append(item if isinstance(item, list) else [(item, {})])
-        return text(s, x, y, w, h, paras, size=size, color=INK, bullet="•", bullet_color=BLUE, space_after=space)
+        return self.text(s, x, y, w, h, paras, size=size, color=self.t.ink, bullet="•", bullet_color=self.t.accent, space_after=space)
 
-    def card(self, s, x, y, w, h, head, body, *, fill=PALE, head_color=NAVY, size=13, head_size=14, bullet=None):
-        rect(s, x, y, w, h, fill=fill)
-        rect(s, x, y, 0.05, h, fill=head_color)
-        text(s, x + 0.15, y + 0.08, w - 0.25, 0.36, [head], size=head_size, bold=True, color=head_color,
+    def card(self, s, x, y, w, h, head, body, *, fill=None, head_color=None, size=13, head_size=14, bullet=None):
+        fill, head_color = fill or self.t.pale, head_color or self.t.primary
+        self.rect(s, x, y, w, h, fill=fill)
+        if not self.t.rounded:
+            self.rect(s, x, y, 0.05, h, fill=head_color)
+        self.text(s, x + 0.15, y + 0.08, w - 0.25, 0.36, [head], face=self.t.head_font, size=head_size, bold=True, color=head_color,
              anchor=MIDDLE, margin=0)
-        text(s, x + 0.15, y + 0.48, w - 0.25, h - 0.56, body, size=size, color=INK, margin=0,
+        self.text(s, x + 0.15, y + 0.48, w - 0.25, h - 0.56, body, size=size, color=self.t.ink, margin=0,
              space_after=6 if bullet else 3, bullet=bullet, bullet_color=head_color)
 
-    def bold(self, chunk: str, color: str = NAVY):
-        return (chunk, {"bold": True, "color": color})
+    def bold(self, chunk: str, color: str | None = None):
+        return (chunk, {"bold": True, "color": color or self.t.primary})
 
     # -- slides --------------------------------------------------------------------------------
     def cover(self):
-        s = blank_slide(self.prs, NAVY)
-        text(s, 0.7, 1.05, 8.6, 0.7, [TITLE], size=36, bold=True, color="FFFFFF")
-        text(s, 0.7, 1.8, 8.4, 1.1, [SUBTITLE], size=22, bold=True, color="FFFFFF", line_spacing=1.1)
-        rect(s, 0.7, 3.3, 2.0, 0.04, fill=BLUE)
-        text(s, 0.7, 3.45, 8.6, 0.4, [COURSE], size=16, color="A0BBDD")
-        text(s, 0.7, 3.9, 8.6, 0.4, [AUTHORS], size=15, color="CADCFC")
-        text(s, 0.7, 4.85, 8.6, 0.3, [REPO], size=12, color="A0BBDD")
+        s = blank_slide(self.prs, self.t.dark)
+        self.text(s, 0.7, 1.05, 8.6, 0.7, [TITLE], face=self.t.head_font, size=36, bold=True, color="FFFFFF")
+        self.text(s, 0.7, 1.8, 8.4, 1.1, [SUBTITLE], size=22, bold=True, color="FFFFFF", line_spacing=1.1)
+        self.rect(s, 0.7, 3.3, 2.0, 0.04, fill=self.t.accent)
+        self.text(s, 0.7, 3.45, 8.6, 0.4, [COURSE], size=16, color=self.t.on_dark)
+        self.text(s, 0.7, 3.9, 8.6, 0.4, [AUTHORS], size=15, color=self.t.on_dark_soft)
+        self.text(s, 0.7, 4.85, 8.6, 0.3, [REPO], size=12, color=self.t.on_dark)
         notes(s, "開場：我們做的是鞋墊型的步態凍結偵測與提示代理人。重點有兩條迴路：患者端即時提示、照護者端對話與週報。")
 
     def motivation(self):
@@ -117,34 +139,34 @@ class Deck:
         w, gap = 2.85, 0.225
         for i, (big, body, ref) in enumerate(blocks):
             x = 0.5 + i * (w + gap)
-            rect(s, x, 1.55, w, 2.6, fill=PALE)
-            text(s, x + 0.15, 1.7, w - 0.3, 0.8, [big], size=28, bold=True, color=NAVY, anchor=MIDDLE)
-            text(s, x + 0.15, 2.55, w - 0.3, 1.1, [body], size=14, color=INK)
-            text(s, x + 0.15, 3.75, w - 0.3, 0.3, [ref], size=10, color=MUTED)
-        text(s, 0.5, 4.4, 9.0, 0.7, [[("常見誘因：", {"bold": True, "color": NAVY}),
+            self.rect(s, x, 1.55, w, 2.6, fill=self.t.pale)
+            self.text(s, x + 0.15, 1.7, w - 0.3, 0.8, [big], size=28, bold=True, color=self.t.primary, anchor=MIDDLE)
+            self.text(s, x + 0.15, 2.55, w - 0.3, 1.1, [body], size=14, color=self.t.ink)
+            self.text(s, x + 0.15, 3.75, w - 0.3, 0.3, [ref], size=10, color=self.t.muted)
+        self.text(s, 0.5, 4.4, 9.0, 0.7, [[("常見誘因：", {"bold": True, "color": self.t.primary}),
                                       ("轉身、通過門口、起步、雙重任務（Spildooren et al., 2010）", {})]],
-             size=15, color=INK)
+             size=15, color=self.t.ink)
 
     def scenario(self):
         s = self.content("動機", "患者需要凍結當下的一次提示；照護者需要看得懂的每週紀錄",
                          "情境：同一個事件，患者端要的是一次即時提示，照護者端要的是事後的紀錄與解讀。")
-        text(s, 0.5, 1.4, 6, 0.3, ["患者（被動接收，不需操作）"], size=14, bold=True, color=BLUE, margin=0)
+        self.text(s, 0.5, 1.4, 6, 0.3, ["患者（被動接收，不需操作）"], size=14, bold=True, color=self.t.accent, margin=0)
         steps = ["走向門口", "腳突然黏住\n腿部顫抖", "鞋墊震動一次\n（節律提示）", "跨出下一步"]
         w, gap = 1.95, 0.4
         for i, label in enumerate(steps):
             x = 0.5 + i * (w + gap)
-            fill = HI if i == 2 else "FFFFFF"
-            labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, 1.8, w, 0.85, label.split("\n"), fill=fill,
-                     line=HI_LINE if i == 2 else BLUE, size=14, color=INK)
+            fill = self.t.hi if i == 2 else "FFFFFF"
+            self.labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, 1.8, w, 0.85, label.split("\n"), fill=fill,
+                     line=self.t.hi_line if i == 2 else self.t.accent, size=14, color=self.t.ink)
             if i:
-                arrow(s, x - gap + 0.04, 2.225, x - 0.04, 2.225, BLUE)
-        text(s, 0.5, 2.8, 9.0, 0.3, ["偵測到提示須 < 1 秒，且同一次凍結只提示一次（避免習慣化）"], size=12, color=MUTED, margin=0)
-        text(s, 0.5, 3.3, 6, 0.3, ["照護者／物理治療師（對話查詢）"], size=14, bold=True, color=NAVY, margin=0)
-        labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, 0.5, 3.7, 4.2, 0.95,
-                 ["「這週凍結幾次？", "多在什麼情境？」"], fill="FFFFFF", line=NAVY, size=14, color=INK)
-        arrow(s, 4.75, 4.175, 5.25, 4.175, NAVY)
-        labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, 5.3, 3.7, 4.2, 0.95,
-                 ["次數、與上週比較、時段與情境分布", "附知識卡出處與醫療免責"], fill=PALE, line=NAVY, size=13, color=INK)
+                arrow(s, x - gap + 0.04, 2.225, x - 0.04, 2.225, self.t.accent)
+        self.text(s, 0.5, 2.8, 9.0, 0.3, ["偵測到提示須 < 1 秒，且同一次凍結只提示一次（避免習慣化）"], size=12, color=self.t.muted, margin=0)
+        self.text(s, 0.5, 3.3, 6, 0.3, ["照護者／物理治療師（對話查詢）"], size=14, bold=True, color=self.t.primary, margin=0)
+        self.labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, 0.5, 3.7, 4.2, 0.95,
+                 ["「這週凍結幾次？", "多在什麼情境？」"], fill="FFFFFF", line=self.t.primary, size=14, color=self.t.ink)
+        arrow(s, 4.75, 4.175, 5.25, 4.175, self.t.primary)
+        self.labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, 5.3, 3.7, 4.2, 0.95,
+                 ["次數、與上週比較、時段與情境分布", "附知識卡出處與醫療免責"], fill=self.t.pale, line=self.t.primary, size=13, color=self.t.ink)
 
     def problem(self):
         s = self.content("動機", "四個挑戰各有根本原因，我們為每一個設計一個對應機制",
@@ -154,7 +176,7 @@ class Deck:
                 ["誤報", "單一視窗機率起伏大，一個尖峰就觸發", "4 視窗（2 秒）因果平均；同一段警報只提示一次"],
                 ["跨患者泛化", "凍結型態因人而異，同人資料訓練又測試會高估", "Leave-One-Subject-Out；報告各受試者差異"],
                 ["照護者理解", "原始訊號沒有臨床意義；LLM 可能捏造數字", "數字由工具計算；知識卡附 DOI；醫療問題附免責"]]
-        table(s, 0.5, 1.5, 9.0, rows, [1.4, 3.6, 4.0], size=13, row_h=0.62, bold_first_col=True)
+        self.table(s, 0.5, 1.5, 9.0, rows, [1.4, 3.6, 4.0], size=13, row_h=0.62, bold_first_col=True)
         self.cite(s, "對應論文表 III（挑戰、根本原因與對應機制）")
 
     def literature_ai(self):
@@ -170,14 +192,14 @@ class Deck:
         w, gap = 1.68, 0.15
         for i, (head, idea, key, ref) in enumerate(cols):
             x = 0.5 + i * (w + gap)
-            rect(s, x, 1.5, w, 0.45, fill=NAVY if i < 4 else BLUE)
-            text(s, x, 1.5, w, 0.45, [head], size=13, bold=True, color="FFFFFF", align=CENTER, anchor=MIDDLE)
-            rect(s, x, 1.95, w, 2.75, fill=PALE)
-            text(s, x + 0.1, 2.05, w - 0.2, 0.8, [idea], size=12, color=MUTED)
-            text(s, x + 0.1, 2.85, w - 0.2, 1.4, [key], size=13, bold=True, color=INK)
-            text(s, x + 0.1, 4.3, w - 0.2, 0.35, [ref], size=9, color=MUTED)
+            self.rect(s, x, 1.5, w, 0.45, fill=self.t.primary if i < 4 else self.t.accent)
+            self.text(s, x, 1.5, w, 0.45, [head], size=13, bold=True, color="FFFFFF", align=CENTER, anchor=MIDDLE)
+            self.rect(s, x, 1.95, w, 2.75, fill=self.t.pale)
+            self.text(s, x + 0.1, 2.05, w - 0.2, 0.8, [idea], size=12, color=self.t.muted)
+            self.text(s, x + 0.1, 2.85, w - 0.2, 1.4, [key], size=13, bold=True, color=self.t.ink)
+            self.text(s, x + 0.1, 4.3, w - 0.2, 0.35, [ref], size=9, color=self.t.muted)
             if i:
-                arrow(s, x - gap + 0.02, 1.725, x - 0.02, 1.725, MUTED, width=1)
+                arrow(s, x - gap + 0.02, 1.725, x - 0.02, 1.725, self.t.muted, width=1)
         self.cite(s, "各研究的資料切分與指標不同，數字不能直接互相比較")
 
     def literature_domain(self):
@@ -205,8 +227,8 @@ class Deck:
                 ["個人化提示裝置", "依患者調整偵測參數", "sensitivity 大幅提升", "需每位患者校正資料"],
                 ["LLM 代理人", "LLM＋工具／檢索", "自然語言理解與解釋", "可能出現關鍵臨床錯誤"],
                 ["本研究", "因果 RF＋平滑；工具化照護代理人", "即時、低誤報、可離線", "sensitivity 偏低；10 位患者"]]
-        table(s, 0.5, 1.45, 9.0, rows, [1.6, 2.9, 2.2, 2.3], size=12, row_h=0.47, bold_first_col=True,
-              row_fills={6: HI})
+        self.table(s, 0.5, 1.45, 9.0, rows, [1.6, 2.9, 2.2, 2.3], size=12, row_h=0.47, bold_first_col=True,
+              row_fills={6: self.t.hi})
         self.cite(s, "對應論文表 I；引用見參考文獻頁")
 
     def gap(self):
@@ -216,38 +238,38 @@ class Deck:
                   ["多數只報告視窗層級 sensitivity／specificity，少報偵測延遲與每小時誤報"], size=13)
         self.card(s, 0.5, 3.15, 4.3, 1.45, "缺口 2：照護者看不懂紀錄",
                   ["現有 LLM 系統多為一般衛教，沒有和即時偵測的事件資料結合"], size=13)
-        rect(s, 5.1, 1.5, 4.4, 3.1, fill=HI, line=HI_LINE)
-        text(s, 5.3, 1.6, 4.0, 0.4, ["研究問題"], size=15, bold=True, color=NAVY, margin=0)
-        text(s, 5.3, 2.05, 4.0, 2.5, [
+        self.rect(s, 5.1, 1.5, 4.4, 3.1, fill=self.t.hi, line=self.t.hi_line)
+        self.text(s, 5.3, 1.6, 4.0, 0.4, ["研究問題"], size=15, bold=True, color=self.t.primary, margin=0)
+        self.text(s, 5.3, 2.05, 4.0, 2.5, [
             [self.bold("RQ1　"), ("跨患者時，學習式偵測器是否優於 Freeze Index 門檻法？", {})],
             [self.bold("RQ2　"), ("因果平滑能否以可接受的延遲，顯著降低每小時誤報？", {})],
-            [self.bold("RQ3　"), ("系統處理延遲是否 < 1 秒？", {})]], size=14, color=INK, space_after=8, margin=0)
+            [self.bold("RQ3　"), ("系統處理延遲是否 < 1 秒？", {})]], size=14, color=self.t.ink, space_after=8, margin=0)
 
     def architecture(self):
         s = self.content("方法", "即時迴路不經過 LLM：凍結到提示在 1 秒內完成，LLM 只服務照護者",
                          "架構圖。①–⑧ 對應作業規範的八個模組。兩條迴路共用同一個事件資料庫。")
         top_y, bottom_y, bh, bw = 1.72, 3.8, 0.8, 1.6
         xs = [0.5, 2.35, 4.2, 6.05, 7.9]
-        text(s, 0.5, 1.38, 6, 0.3, ["即時迴路（患者端，< 1 秒，ML＋規則）"], size=13, bold=True, color=BLUE, margin=0)
-        text(s, 0.5, 3.46, 6, 0.3, ["照護者迴路（LLM 理解，工具計算，數秒可接受）"], size=13, bold=True, color=NAVY, margin=0)
+        self.text(s, 0.5, 1.38, 6, 0.3, ["即時迴路（患者端，< 1 秒，ML＋規則）"], size=13, bold=True, color=self.t.accent, margin=0)
+        self.text(s, 0.5, 3.46, 6, 0.3, ["照護者迴路（LLM 理解，工具計算，數秒可接受）"], size=13, bold=True, color=self.t.primary, margin=0)
         top = ["② 虛擬鞋墊\n64 Hz IMU", "④ MQTT\n串流", "⑤ 特徵＋RF\n＋平滑", "⑦ 提示一次", "① 患者\n震動／語音"]
         for i, (x, label) in enumerate(zip(xs, top)):
             hl = i == 3
-            labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, top_y, bw, bh, label.split("\n"), fill=HI if hl else "FFFFFF",
-                     line=HI_LINE if hl else BLUE, size=13, color=INK)
+            self.labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, top_y, bw, bh, label.split("\n"), fill=self.t.hi if hl else "FFFFFF",
+                     line=self.t.hi_line if hl else self.t.accent, size=13, color=self.t.ink)
             if i:
-                arrow(s, xs[i - 1] + bw, top_y + bh / 2, x, top_y + bh / 2, BLUE)
+                arrow(s, xs[i - 1] + bw, top_y + bh / 2, x, top_y + bh / 2, self.t.accent)
         db_y = 2.82
-        labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, 4.2, db_y, bw, 0.5, ["④ 事件資料庫"], fill=PALE, line=NAVY, size=12,
-                 color=INK)
-        arrow(s, 5.0, top_y + bh, 5.0, db_y, NAVY)
+        self.labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, 4.2, db_y, bw, 0.5, ["④ 事件資料庫"], fill=self.t.pale, line=self.t.primary, size=12,
+                 color=self.t.ink)
+        arrow(s, 5.0, top_y + bh, 5.0, db_y, self.t.primary)
         bottom = ["① 照護者\n提問", "③ 照護者 Agent\nGemini／離線", "⑤ 統計＋\n異常日", "⑥ 知識卡\nTF-IDF", "⑧ 儀表板\n週報"]
         for i, (x, label) in enumerate(zip(xs, bottom)):
-            labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, bottom_y, bw, bh, label.split("\n"), fill="FFFFFF", line=NAVY,
-                     size=13, color=INK)
+            self.labelled(s, MSO_SHAPE.ROUNDED_RECTANGLE, x, bottom_y, bw, bh, label.split("\n"), fill="FFFFFF", line=self.t.primary,
+                     size=13, color=self.t.ink)
             if i:
-                arrow(s, xs[i - 1] + bw, bottom_y + bh / 2, x, bottom_y + bh / 2, NAVY)
-        arrow(s, 5.0, db_y + 0.5, 5.0, bottom_y, NAVY)
+                arrow(s, xs[i - 1] + bw, bottom_y + bh / 2, x, bottom_y + bh / 2, self.t.primary)
+        arrow(s, 5.0, db_y + 0.5, 5.0, bottom_y, self.t.primary)
         self.cite(s, "①–⑧：使用者、輸入、規劃代理人、資料取得、分析引擎、領域知識、決策、輸出（作業規範）", y=4.85, w=9.0)
 
     def detection(self):
@@ -260,56 +282,56 @@ class Deck:
         ]
         y = 1.45
         for head, formula, note in formulas:
-            rect(s, 0.5, y, 5.6, 1.12, fill=PALE)
-            text(s, 0.65, y + 0.06, 5.3, 0.3, [head], size=12, bold=True, color=BLUE, margin=0)
-            text(s, 0.65, y + 0.36, 5.3, 0.4, [formula], size=17, bold=True, color=NAVY, margin=0)
-            text(s, 0.65, y + 0.77, 5.3, 0.3, [note], size=11, color=MUTED, margin=0)
+            self.rect(s, 0.5, y, 5.6, 1.12, fill=self.t.pale)
+            self.text(s, 0.65, y + 0.06, 5.3, 0.3, [head], size=12, bold=True, color=self.t.accent, margin=0)
+            self.text(s, 0.65, y + 0.36, 5.3, 0.4, [formula], size=17, bold=True, color=self.t.primary, margin=0)
+            self.text(s, 0.65, y + 0.77, 5.3, 0.3, [note], size=11, color=self.t.muted, margin=0)
             y += 1.22
         rows = [["參數", "預設值"], ["取樣率", "64 Hz（腳踝三軸）"], ["視窗／步長", "2 s／0.5 s"],
                 ["特徵", "28（4 通道 × 7）"], ["模型", "Random Forest 200 棵"], ["平滑 k", "4 視窗（2 s）"],
                 ["門檻 θ", f"{MAIN_THRESHOLD}（事前固定）"]]
-        table(s, 6.4, 1.45, 3.1, rows, [1.2, 1.9], size=12, row_h=0.5)
+        self.table(s, 6.4, 1.45, 3.1, rows, [1.2, 1.9], size=12, row_h=0.5)
 
     def flowchart(self):
         s = self.content("方法", "處理流程：即時迴路逐封包判斷，照護者迴路失敗時退回離線規則",
                          "菱形是判斷節點。左上是即時迴路的主線；下方照護者迴路的例外處理：Gemini 失敗退回離線、工具參數錯誤回傳給模型修正。")
         D, R = MSO_SHAPE.DIAMOND, MSO_SHAPE.ROUNDED_RECTANGLE
         y1, h = 1.65, 0.8
-        text(s, 0.5, 1.33, 4, 0.3, ["即時迴路（每個封包）"], size=13, bold=True, color=BLUE, margin=0)
+        self.text(s, 0.5, 1.33, 4, 0.3, ["即時迴路（每個封包）"], size=13, bold=True, color=self.t.accent, margin=0)
         nodes = [(R, 0.5, 1.35, ["收到 IMU 封包"]), (D, 2.05, 1.6, ["視窗就緒？"]), (R, 3.85, 1.35, ["28 特徵", "→ RF 機率 p"]),
                  (R, 5.4, 1.35, ["平滑 p̄", "（4 視窗）"]), (D, 6.95, 1.6, ["p̄ ≥ θ 且", "剛開始？"])]
         for kind, x, w, label in nodes:
-            labelled(s, kind, x, y1, w, h, label, fill="FFFFFF", line=BLUE, size=11, color=INK, margin=0.02)
+            self.labelled(s, kind, x, y1, w, h, label, fill="FFFFFF", line=self.t.accent, size=11, color=self.t.ink, margin=0.02)
         for (_, xa, wa, _), (_, xb, _, _) in zip(nodes, nodes[1:]):
-            arrow(s, xa + wa, y1 + h / 2, xb, y1 + h / 2, BLUE)
-        labelled(s, R, 8.75, y1, 0.75, h, ["提示", "一次"], fill=HI, line=HI_LINE, size=11, color=INK, margin=0.02)
-        arrow(s, 8.55, y1 + h / 2, 8.75, y1 + h / 2, BLUE)
-        text(s, 2.05, y1 + h + 0.02, 1.6, 0.25, ["否 → 等下一包"], size=10, color=MUTED, align=CENTER, margin=0)
-        text(s, 6.95, y1 + h + 0.02, 1.6, 0.25, ["否 → 不提示"], size=10, color=MUTED, align=CENTER, margin=0)
-        text(s, 3.85, y1 + h + 0.02, 4.6, 0.25, ["每個判斷與延遲都寫入事件資料庫"], size=10, color=MUTED, margin=0)
+            arrow(s, xa + wa, y1 + h / 2, xb, y1 + h / 2, self.t.accent)
+        self.labelled(s, R, 8.75, y1, 0.75, h, ["提示", "一次"], fill=self.t.hi, line=self.t.hi_line, size=11, color=self.t.ink, margin=0.02)
+        arrow(s, 8.55, y1 + h / 2, 8.75, y1 + h / 2, self.t.accent)
+        self.text(s, 2.05, y1 + h + 0.02, 1.6, 0.25, ["否 → 等下一包"], size=10, color=self.t.muted, align=CENTER, margin=0)
+        self.text(s, 6.95, y1 + h + 0.02, 1.6, 0.25, ["否 → 不提示"], size=10, color=self.t.muted, align=CENTER, margin=0)
+        self.text(s, 3.85, y1 + h + 0.02, 4.6, 0.25, ["每個判斷與延遲都寫入事件資料庫"], size=10, color=self.t.muted, margin=0)
 
         y2 = 3.55
-        text(s, 0.5, 3.0, 4, 0.3, ["照護者迴路（每個問題）"], size=13, bold=True, color=NAVY, margin=0)
-        labelled(s, R, 0.5, y2, 1.25, h, ["照護者", "提問"], fill="FFFFFF", line=NAVY, size=11, color=INK, margin=0.02)
-        labelled(s, D, 1.95, y2, 1.55, h, ["有 Gemini", "API key？"], fill="FFFFFF", line=NAVY, size=11, color=INK,
+        self.text(s, 0.5, 3.0, 4, 0.3, ["照護者迴路（每個問題）"], size=13, bold=True, color=self.t.primary, margin=0)
+        self.labelled(s, R, 0.5, y2, 1.25, h, ["照護者", "提問"], fill="FFFFFF", line=self.t.primary, size=11, color=self.t.ink, margin=0.02)
+        self.labelled(s, D, 1.95, y2, 1.55, h, ["有 Gemini", "API key？"], fill="FFFFFF", line=self.t.primary, size=11, color=self.t.ink,
                  margin=0.02)
-        arrow(s, 1.75, y2 + h / 2, 1.95, y2 + h / 2, NAVY)
-        labelled(s, R, 3.8, y2 - 0.25, 1.6, 0.55, ["是：Gemini 函式呼叫", "（最多 5 輪）"], fill=PALE, line=NAVY, size=10,
-                 color=INK, margin=0.02)
-        labelled(s, R, 3.8, y2 + 0.5, 1.6, 0.55, ["否：離線關鍵字", "規則選工具"], fill=PALE, line=NAVY, size=10, color=INK,
+        arrow(s, 1.75, y2 + h / 2, 1.95, y2 + h / 2, self.t.primary)
+        self.labelled(s, R, 3.8, y2 - 0.25, 1.6, 0.55, ["是：Gemini 函式呼叫", "（最多 5 輪）"], fill=self.t.pale, line=self.t.primary, size=10,
+                 color=self.t.ink, margin=0.02)
+        self.labelled(s, R, 3.8, y2 + 0.5, 1.6, 0.55, ["否：離線關鍵字", "規則選工具"], fill=self.t.pale, line=self.t.primary, size=10, color=self.t.ink,
                  margin=0.02)
-        arrow(s, 3.5, y2 + h / 2, 3.8, y2 + 0.02, NAVY)
-        arrow(s, 3.5, y2 + h / 2, 3.8, y2 + 0.78, NAVY)
-        labelled(s, R, 5.7, y2, 1.25, h, ["呼叫工具", "（統計、週報）"], fill="FFFFFF", line=NAVY, size=11, color=INK,
+        arrow(s, 3.5, y2 + h / 2, 3.8, y2 + 0.02, self.t.primary)
+        arrow(s, 3.5, y2 + h / 2, 3.8, y2 + 0.78, self.t.primary)
+        self.labelled(s, R, 5.7, y2, 1.25, h, ["呼叫工具", "（統計、週報）"], fill="FFFFFF", line=self.t.primary, size=11, color=self.t.ink,
                  margin=0.02)
-        arrow(s, 5.4, y2 + 0.02, 5.7, y2 + h / 2, NAVY)
-        arrow(s, 5.4, y2 + 0.78, 5.7, y2 + h / 2, NAVY)
-        labelled(s, D, 7.15, y2, 1.25, h, ["有異常日？"], fill="FFFFFF", line=NAVY, size=10, color=INK, margin=0.02)
-        arrow(s, 6.95, y2 + h / 2, 7.15, y2 + h / 2, NAVY)
-        labelled(s, R, 8.6, y2, 0.9, h, ["回答＋出處", "＋免責"], fill=HI, line=HI_LINE, size=10, color=INK, margin=0.02)
-        arrow(s, 8.4, y2 + h / 2, 8.6, y2 + h / 2, NAVY)
-        text(s, 6.6, y2 + h + 0.05, 2.9, 0.45, ["是：加查「何時回診」知識卡", "Gemini 失敗：退回離線並註明"], size=10,
-             color=MUTED, margin=0)
+        arrow(s, 5.4, y2 + 0.02, 5.7, y2 + h / 2, self.t.primary)
+        arrow(s, 5.4, y2 + 0.78, 5.7, y2 + h / 2, self.t.primary)
+        self.labelled(s, D, 7.15, y2, 1.25, h, ["有異常日？"], fill="FFFFFF", line=self.t.primary, size=10, color=self.t.ink, margin=0.02)
+        arrow(s, 6.95, y2 + h / 2, 7.15, y2 + h / 2, self.t.primary)
+        self.labelled(s, R, 8.6, y2, 0.9, h, ["回答＋出處", "＋免責"], fill=self.t.hi, line=self.t.hi_line, size=10, color=self.t.ink, margin=0.02)
+        arrow(s, 8.4, y2 + h / 2, 8.6, y2 + h / 2, self.t.primary)
+        self.text(s, 6.6, y2 + h + 0.05, 2.9, 0.45, ["是：加查「何時回診」知識卡", "Gemini 失敗：退回離線並註明"], size=10,
+             color=self.t.muted, margin=0)
 
     def pseudocode(self):
         s = self.content("方法", "演算法：批次實驗與即時串流共用同一份特徵與平滑，實驗數字可在串流上重現",
@@ -328,9 +350,9 @@ class Deck:
             "    if c: 發出震動／語音提示    # 警報開始時只提示一次",
             "    寫入 events.db（機率、警報、延遲）",
         ]
-        rect(s, 0.5, 1.45, 6.3, 3.65, fill="F7F7F7", line=RULE)
-        text(s, 0.65, 1.55, 6.05, 3.5, code, face=MONO, size=11, color=INK, space_after=2, margin=0)
-        text(s, 7.05, 1.45, 2.45, 0.35, ["為什麼可信"], size=15, bold=True, color=BLUE, margin=0)
+        self.rect(s, 0.5, 1.45, 6.3, 3.65, fill="F7F7F7", line=self.t.rule)
+        self.text(s, 0.65, 1.55, 6.05, 3.5, code, face=MONO, size=11, color=self.t.ink, space_after=2, margin=0)
+        self.text(s, 7.05, 1.45, 2.45, 0.35, ["為什麼可信"], size=15, bold=True, color=self.t.accent, margin=0)
         self.bullets(s, 7.05, 1.9, 2.45, 3.2, [
             "src/features.py 同時給批次實驗與串流使用",
             "單元測試保證批次平滑與逐窗平滑輸出相同",
@@ -352,8 +374,8 @@ class Deck:
         chart.legend.position = XL_LEGEND_POSITION.BOTTOM
         chart.legend.include_in_layout = False
         chart.legend.font.size = Pt(11)
-        style_chart_font(chart.legend.font, FONT, INK)
-        colors = [DIMMED, NAVY, HI_LINE]
+        style_chart_font(chart.legend.font, self.t.font, self.t.ink)
+        colors = [self.t.dimmed, self.t.primary, self.t.hi_line]
         for series, color in zip(chart.plots[0].series, colors):
             series.format.line.color.rgb = rgb(color)
             series.format.line.width = Pt(2.25)
@@ -362,9 +384,9 @@ class Deck:
             series.marker.format.fill.fore_color.rgb = rgb(color)
             series.marker.format.line.color.rgb = rgb(color)
         chart.plots[0].series[2].marker.style = None
-        unit_axes(chart)
+        self.unit_axes(chart)
         first_alarm = next(i for i, v in enumerate(smooth) if v >= MAIN_THRESHOLD)
-        text(s, 6.7, 1.45, 2.8, 0.35, ["發生了什麼"], size=15, bold=True, color=BLUE, margin=0)
+        self.text(s, 6.7, 1.45, 2.8, 0.35, ["發生了什麼"], size=15, bold=True, color=self.t.accent, margin=0)
         self.bullets(s, 6.7, 1.9, 2.8, 3.2, [
             f"w4 機率已達 0.7，但平均 {smooth[3]:.2f} 仍低於門檻",
             [self.bold(f"w{first_alarm + 1} 平均 {smooth[first_alarm]:.2f} ≥ 0.5"), ("：警報開始，震動一次", {})],
@@ -380,7 +402,7 @@ class Deck:
                 ["外部提示有效，但應按需使用", "只在警報開始時提示一次；震動或語音可選"],
                 ["臨床終點是跌倒，安全優先", "同時報告延遲與誤報；系統定位為輔助"],
                 ["凍結有頻譜特徵，但要和靜止分開", "Freeze Index＋總功率特徵；FI 門檻法當 baseline"]]
-        table(s, 0.5, 1.5, 9.0, rows, [3.9, 5.1], size=13, row_h=0.58, bold_first_col=True)
+        self.table(s, 0.5, 1.5, 9.0, rows, [3.9, 5.1], size=13, row_h=0.58, bold_first_col=True)
         self.cite(s, "完整論證與文獻見論文「領域深度研究」章（含 10 個深度理解問題）")
 
     def controversies(self):
@@ -397,12 +419,12 @@ class Deck:
         w, gap = 2.9, 0.15
         for i, (head, debate, choice) in enumerate(items):
             x = 0.5 + i * (w + gap)
-            rect(s, x, 1.5, w, 0.5, fill=NAVY)
-            text(s, x, 1.5, w, 0.5, [head], size=14, bold=True, color="FFFFFF", align=CENTER, anchor=MIDDLE)
-            rect(s, x, 2.0, w, 1.75, fill=PALE)
-            text(s, x + 0.12, 2.1, w - 0.24, 1.6, [debate], size=13, color=INK)
-            rect(s, x, 3.85, w, 1.05, fill=HI, line=HI_LINE)
-            text(s, x + 0.12, 3.9, w - 0.24, 0.95, [[self.bold("本研究："), (choice, {})]], size=13, color=INK,
+            self.rect(s, x, 1.5, w, 0.5, fill=self.t.primary)
+            self.text(s, x, 1.5, w, 0.5, [head], size=14, bold=True, color="FFFFFF", align=CENTER, anchor=MIDDLE)
+            self.rect(s, x, 2.0, w, 1.75, fill=self.t.pale)
+            self.text(s, x + 0.12, 2.1, w - 0.24, 1.6, [debate], size=13, color=self.t.ink)
+            self.rect(s, x, 3.85, w, 1.05, fill=self.t.hi, line=self.t.hi_line)
+            self.text(s, x + 0.12, 3.9, w - 0.24, 0.95, [[self.bold("本研究："), (choice, {})]], size=13, color=self.t.ink,
                  anchor=MIDDLE)
 
     def setup(self):
@@ -413,8 +435,8 @@ class Deck:
                  (m["data/events"], "次凍結事件"), (m["data/hours"], "小時監測")]
         for i, (big, label) in enumerate(stats):
             y = 1.45 + i * 0.9
-            text(s, 0.5, y, 1.9, 0.8, [big], size=26, bold=True, color=NAVY, anchor=MIDDLE, align=RIGHT)
-            text(s, 2.5, y, 2.1, 0.8, [label], size=13, color=INK, anchor=MIDDLE)
+            self.text(s, 0.5, y, 1.9, 0.8, [big], size=26, bold=True, color=self.t.primary, anchor=MIDDLE, align=RIGHT)
+            self.text(s, 2.5, y, 2.1, 0.8, [label], size=13, color=self.t.ink, anchor=MIDDLE)
         self.card(s, 4.9, 1.45, 4.6, 1.2, "比較方法（由經典到完整系統）",
                   ["FI 門檻法 → Logistic Regression → Random Forest → RF＋平滑（完整系統）"], size=13)
         self.card(s, 4.9, 2.8, 4.6, 1.2, "指標（看結果前定稿）",
@@ -430,7 +452,7 @@ class Deck:
         fh = 9.0 * image_ratio(fig)
         picture(s, fig, 0.5, 1.35, w=9.0)
         # yellow box on the RF + smoothing bar of the false-alarm panel (last panel, last bar)
-        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, 9.05, 1.35 + fh * 0.62, 0.42, 0.5, line=HI_LINE, line_w=2.25, radius=0.15)
+        shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, 9.05, 1.35 + fh * 0.62, 0.42, 0.5, line=self.t.hi_line, line_w=2.25, radius=0.15)
         self.bullets(s, 0.5, 1.35 + fh + 0.1, 9.0, 1.0, [
             [self.bold(f"誤報 {m['rfs/fah']} 次／小時"), (f"四組最低（LR {m['lr/fah']}）；特異度 {m['rfs/spec']}、F1 {m['rfs/f1']} 也最高", {})],
             [self.bold("代價："), (f"事件偵測率 {m['rf/evsens']} → {m['rfs/evsens']}、延遲中位數 {m['rf/latmed']} → {m['rfs/latmed']} 秒", {})],
@@ -469,7 +491,7 @@ class Deck:
         chart.has_legend = False
         chart.has_title = True
         chart.chart_title.text_frame.text = "各受試者 Sensitivity（RF＋平滑）"
-        style_run(chart.chart_title.text_frame.paragraphs[0].runs[0], FONT, 12, True, INK)
+        style_run(chart.chart_title.text_frame.paragraphs[0].runs[0], self.t.font, 12, True, self.t.ink)
         plot = chart.plots[0]
         plot.gap_width = 60
         plot.has_data_labels = True
@@ -477,13 +499,13 @@ class Deck:
         labels.number_format, labels.number_format_is_linked = "0.00", False
         labels.position = XL_LABEL_POSITION.OUTSIDE_END
         labels.font.size = Pt(11)
-        style_chart_font(labels.font, FONT, INK)
+        style_chart_font(labels.font, self.t.font, self.t.ink)
         pooled = float(m["rfs/sens"])
         for point, value in zip(plot.series[0].points, subj["sensitivity"]):
             point.format.fill.solid()
-            point.format.fill.fore_color.rgb = rgb(BLUE if value >= pooled else DIMMED)
-        unit_axes(chart)
-        text(s, 6.7, 1.45, 2.8, 0.35, ["怎麼看"], size=15, bold=True, color=BLUE, margin=0)
+            point.format.fill.fore_color.rgb = rgb(self.t.accent if value >= pooled else self.t.dimmed)
+        self.unit_axes(chart)
+        self.text(s, 6.7, 1.45, 2.8, 0.35, ["怎麼看"], size=15, bold=True, color=self.t.accent, margin=0)
         self.bullets(s, 6.7, 1.9, 2.8, 3.2, [
             f"藍色：高於合併值 {m['rfs/sens']}",
             f"每小時誤報從 S10 的 {m['S10/fah']} 到 S01 的 {m['S01/fah']} 次",
@@ -499,7 +521,7 @@ class Deck:
         h = 3.75
         picture(s, fig, 0.5, 1.4, h=h)
         x = 0.5 + h / image_ratio(fig) + 0.3
-        text(s, x, 1.45, 9.5 - x, 0.35, ["解讀"], size=15, bold=True, color=BLUE, margin=0)
+        self.text(s, x, 1.45, 9.5 - x, 0.35, ["解讀"], size=15, bold=True, color=self.t.accent, margin=0)
         self.bullets(s, x, 1.9, 9.5 - x, 3.2, [
             f"前十名中 Freeze Index 類占三個（垂直 {m['imp/freeze_index_vert']}、前後 {m['imp/freeze_index_fwd']}、合成 {m['imp/freeze_index_mag']}）",
             "峰度、標準差緊隨其後：符合「3–8 Hz 顫抖、步態節律消失」",
@@ -528,8 +550,8 @@ class Deck:
         picture(s, alarm, 0.5, 1.4, w=w)
         ah = w * image_ratio(alarm)
         picture(s, summary, 0.5, 1.4 + ah + 0.08, w=w)
-        rect(s, 0.5, 1.4, w, ah + 0.08 + w * image_ratio(summary), line=RULE)
-        text(s, 7.0, 1.45, 2.5, 0.35, ["量測（RQ3）"], size=15, bold=True, color=BLUE, margin=0)
+        self.rect(s, 0.5, 1.4, w, ah + 0.08 + w * image_ratio(summary), line=self.t.rule)
+        self.text(s, 7.0, 1.45, 2.5, 0.35, ["量測（RQ3）"], size=15, bold=True, color=self.t.accent, margin=0)
         self.bullets(s, 7.0, 1.9, 2.5, 3.0, [
             [self.bold(f"p50 {LATENCY_MS['p50']} ms"), (f"、p95 {LATENCY_MS['p95']} ms、最大 {LATENCY_MS['max']} ms", {})],
             "量測到判斷完成，含 MQTT 與推論",
@@ -543,11 +565,11 @@ class Deck:
         w = 5.9
         picture(s, chat, 0.5, 1.4, w=w)
         ch = w * image_ratio(chat)
-        rect(s, 0.5, 1.4, w, ch, line=RULE)
+        self.rect(s, 0.5, 1.4, w, ch, line=self.t.rule)
         rh = w * image_ratio(report)
         picture(s, report, 0.5, 1.4 + ch + 0.1, w=w)
-        rect(s, 0.5, 1.4 + ch + 0.1, w, rh, line=RULE)
-        text(s, 6.7, 1.45, 2.8, 0.35, ["照護者端"], size=15, bold=True, color=BLUE, margin=0)
+        self.rect(s, 0.5, 1.4 + ch + 0.1, w, rh, line=self.t.rule)
+        self.text(s, 6.7, 1.45, 2.8, 0.35, ["照護者端"], size=15, bold=True, color=self.t.accent, margin=0)
         self.bullets(s, 6.7, 1.9, 2.8, 3.2, [
             "5 個工具：事件查詢、統計、分布、知識檢索、週報",
             "異常日（Isolation Forest）自動加查「何時回診」",
@@ -565,10 +587,10 @@ class Deck:
                 ["RQ1 學習式 vs 門檻法", "部分支持", f"RF 的 F1 {m['rf/f1']}、特異度 {m['rf/spec']} 高於門檻法（{m['fi/f1']}、{m['fi/spec']}）；LR 與門檻法相當"],
                 ["RQ2 平滑降低誤報", "支持，有代價", f"誤報 {m['rf/fah']} → {m['rfs/fah']} 次／小時；事件偵測率 −{ev_drop:.0f} 個百分點、延遲 +{lat_up:.1f} 秒"],
                 ["RQ3 處理延遲 < 1 秒", "支持", f"毫秒等級；偵測延遲中位數 {m['rfs/latmed']} 秒才是瓶頸"]]
-        table(s, 0.5, 1.45, 9.0, rows, [2.2, 1.5, 5.3], size=12, row_h=0.62, bold_first_col=True)
-        text(s, 0.5, 4.15, 9.0, 0.9, [
+        self.table(s, 0.5, 1.45, 9.0, rows, [2.2, 1.5, 5.3], size=12, row_h=0.62, bold_first_col=True)
+        self.text(s, 0.5, 4.15, 9.0, 0.9, [
             [self.bold("系統面："), ("雙迴路架構、事前固定的事件層級評估、14 張附 DOI 的知識卡；無硬體、無 API key 也能跑完全部實驗與 Demo", {})]],
-            size=13, color=INK)
+            size=13, color=self.t.ink)
 
     def limitations(self):
         m = self.m
@@ -579,13 +601,13 @@ class Deck:
             "10 位患者、實驗室資料；受試者差異大",
             "mean_fwd 可能反映感測器擺放",
             "是偵測而非預測；無實體硬體、照護紀錄為模擬",
-            "不宣稱改善臨床結果"], head_color=NAVY, size=14, bullet="•")
+            "不宣稱改善臨床結果"], head_color=self.t.primary, size=14, bullet="•")
         self.card(s, 5.1, 1.45, 4.4, 3.6, "未來方向", [
             "個人化門檻與少量資料微調",
             "姿態不變特徵（重力方向校正）",
             "凍結前預測（pre-FoG）",
             "足底壓力＋ESP32 實體鞋墊，量測無線延遲",
-            "真實照護者與物理治療師評估"], head_color=BLUE, size=14, bullet="•")
+            "真實照護者與物理治療師評估"], head_color=self.t.accent, size=14, bullet="•")
 
     def references(self):
         s = self.content("結論", "參考文獻（節選，完整 37 筆見論文）", "")
@@ -611,21 +633,21 @@ class Deck:
         ]
         half = (len(refs) + 1) // 2
         for col, chunk in enumerate((refs[:half], refs[half:])):
-            text(s, 0.5 + col * 4.6, 1.45, 4.4, 3.7, chunk, size=11, color=INK, space_after=4)
+            self.text(s, 0.5 + col * 4.6, 1.45, 4.4, 3.7, chunk, size=11, color=self.t.ink, space_after=4)
 
     def closing(self):
         m = self.m
-        s = blank_slide(self.prs, NAVY)
-        text(s, 0.7, 0.55, 8.6, 0.4, ["結論"], size=16, color="A0BBDD")
-        rect(s, 0.7, 1.0, 2.0, 0.04, fill=BLUE)
-        text(s, 0.7, 1.2, 8.6, 2.6, [
+        s = blank_slide(self.prs, self.t.dark)
+        self.text(s, 0.7, 0.55, 8.6, 0.4, ["結論"], size=16, color=self.t.on_dark)
+        self.rect(s, 0.7, 1.0, 2.0, 0.04, fill=self.t.accent)
+        self.text(s, 0.7, 1.2, 8.6, 2.6, [
             "1　按需提示的核心問題是「誤報 vs 及時性」的取捨，不只是分類準確率",
             f"2　RF＋2 秒因果平滑：F1 {m['rfs/f1']}、每小時誤報 {m['rfs/fah']} 次，四組最佳；處理延遲毫秒等級",
             "3　LLM 留在照護者端：數字與出處由工具產生，換 LLM 也不改變證據來源"],
             size=17, color="FFFFFF", space_after=12, line_spacing=1.1)
-        text(s, 0.7, 4.1, 4.0, 0.7, ["Q & A"], size=32, bold=True, color="FFFFFF", anchor=MIDDLE)
-        text(s, 4.8, 4.1, 4.5, 0.7, [AUTHORS, REPO], size=13, color="CADCFC", align=RIGHT, anchor=MIDDLE)
-        text(s, 8.9, 5.27, 0.6, 0.25, [str(len(self.prs.slides))], size=11, color="A0BBDD", align=RIGHT, margin=0)
+        self.text(s, 0.7, 4.1, 4.0, 0.7, ["Q & A"], size=32, bold=True, color="FFFFFF", anchor=MIDDLE)
+        self.text(s, 4.8, 4.1, 4.5, 0.7, [AUTHORS, REPO], size=13, color=self.t.on_dark_soft, align=RIGHT, anchor=MIDDLE)
+        self.t.draw_page_on_dark(s, len(self.prs.slides))
         notes(s, "這張留在畫面上回答問題。")
 
     def build(self, out: Path) -> Path:
@@ -641,19 +663,11 @@ class Deck:
         return out
 
 
-def unit_axes(chart) -> None:
-    """Value axis 0–1 in steps of 0.25, light gridlines, small slide-font tick labels."""
-    axis = chart.value_axis
-    axis.minimum_scale, axis.maximum_scale, axis.major_unit = 0, 1, 0.25
-    axis.major_gridlines.format.line.color.rgb = rgb(GRID)
-    for ax in (chart.category_axis, chart.value_axis):
-        ax.tick_labels.font.size = Pt(11)
-        style_chart_font(ax.tick_labels.font, FONT, INK)
-
-
-def build(out: Path = OUTPUT) -> Path:
-    return Deck().build(out)
+def build(theme: str = "a", out: Path | None = None) -> Path:
+    return Deck(THEMES[theme]).build(out or output_path(theme))
 
 
 if __name__ == "__main__":
-    print(build())
+    import sys
+    for name in sys.argv[1:] or sorted(THEMES):
+        print(build(name.lower()))
