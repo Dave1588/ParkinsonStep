@@ -4,7 +4,7 @@
 
 巴金森氏症患者走路時可能突然「腳黏在地上」，這叫步態凍結（Freezing of Gait, FoG），很容易向前撲倒受傷。節律提示能幫患者恢復步伐，但一直開著的節拍器會讓人習慣也令人厭煩。ParkinsonStep 是一雙「虛擬智慧鞋墊」加上一位照護者 AI Agent：
 
-- **患者端**：鞋墊的腳踝加速度以 64 Hz 經 MQTT 串流進系統，Random Forest 判斷是否凍結，**只在凍結開始的那一刻**發出震動或語音提示，延遲 < 1 秒。這條即時迴路不使用 LLM。
+- **患者端**：鞋墊的腳踝加速度以 64 Hz 經 MQTT 串流進系統，Random Forest 判斷是否凍結，**只在凍結開始的那一刻**發出震動或語音提示；從收到資料到發出提示的系統處理延遲 < 1 秒（實測最大 37 ms），演算法從凍結開始到判斷出來的偵測延遲中位數則是 1.31 秒（見下表）。這條即時迴路不使用 LLM。
 - **照護者／物理治療師端**：用中文提問（「這週凍結幾次？多在什麼情境？」），Agent 自己選工具查事件、做統計與異常偵測、檢索有出處的知識卡，回答附出處，醫療問題附免責聲明；也能產生每週週報 PDF。
 - **Dashboard**（Streamlit，繁體中文）：即時波形與偵測狀態、事件歷史、照護者對話、週報、實驗結果。
 
@@ -52,7 +52,7 @@ py -3.12 -m venv .venv
 # 1. 下載 Daphnet（驗證 SHA-256）並計算視窗特徵 → data/raw/、data/processed/features.csv
 .venv\Scripts\python -m src.build_features
 
-# 2. 跑全部實驗（4 組 baseline、參數分析、最終模型）→ results/、models/fog_detector.joblib
+# 2. 跑全部實驗（3 個 baseline 與完整系統、參數分析、最終模型）→ results/、models/fog_detector.joblib
 .venv\Scripts\python -m experiments.run_all
 
 # 3. 開 Dashboard（瀏覽器自動開 http://localhost:8501）
@@ -88,7 +88,8 @@ py -3.12 -m venv .venv
 | `--start` | 第一次凍結前 30 秒 | 起點（秒） |
 | `--cue` | `vibration` | `vibration` 或 `voice` |
 | `--queue` | — | 不用 MQTT，直接用 in-process queue |
-| `--external-broker` | — | 連到已在 `--host:--port`（預設 `127.0.0.1:1883`）執行的 broker，不啟動內嵌 broker |
+| `--host`, `--port` | `127.0.0.1`, `1883` | MQTT broker 位址 |
+| `--external-broker` | — | 連到已在 `--host:--port` 執行的 broker，不啟動內嵌 broker |
 | `--db` | `data/events.db` | 事件資料庫 |
 
 結束時印出提示次數與端到端延遲 p50／p95／max，並與 1 秒要求比較。
@@ -112,7 +113,7 @@ py -3.12 -m venv .venv
 3. **事件歷史 → 照護紀錄**：本週次數、每日次數圖中的異常日、時段與情境分布。
 4. **照護者對話**：依序按 5 個示範問題（次數與上週比較 → 時段情境與異常日 → 轉身時的紀錄 → 震動提示有沒有用 → 週報），展開「工具」看 Agent 選了哪些工具；有 Gemini key 時同一頁改用 Gemini。
 5. **週報**：產生本週週報並下載 PDF。
-6. **實驗結果**：四組 baseline 比較、平滑的效果、參數分析。
+6. **實驗結果**：3 個 baseline 與完整系統的比較、平滑的效果、參數分析。
 
 | 頁面 | 內容 |
 |---|---|

@@ -120,10 +120,10 @@ flowchart TD
     GM -- 呼叫失敗 --> OR
     GM -- 工具參數錯 --> GM
     OR --> TL[工具：事件查詢・統計・分布・知識檢索・週報]
-    GM --> TL
-    TL --> AN{有異常日且<br/>還沒查知識?}
+    TL --> AN{離線模式：有異常日<br/>且還沒查知識?}
     AN -- 是 --> KB[檢索「何時回診」知識卡] --> ANS
     AN -- 否 --> ANS[組成回答＋出處]
+    GM --> GT[模型選的工具] --> ANS
     ANS --> MD{醫療問題?}
     MD -- 是 --> DIS[附免責聲明] --> OUT([回答／週報])
     MD -- 否 --> OUT
@@ -167,7 +167,7 @@ flowchart TD
 | `llm.py` | Adapter 介面 `run(question, toolbox) -> (text, calls)`。`OfflineLLM`：關鍵字規則選工具（一個問題可觸發多個工具）；`GeminiLLM`：`google-genai` function calling，手動迴圈最多 5 輪，每次呼叫都記錄。`make_llm` 依 `GEMINI_API_KEY` 選擇 |
 | `tools.py` | `Toolbox`：五個工具（下表），每個回傳 `summary`（離線模式直接顯示）、`data`（給 Gemini 讀的數字）、`sources`（出處） |
 | `report.py` | 週報 Markdown、圖（matplotlib）與 PDF（嵌入微軟正黑體） |
-| `fog_log.py`、`simulate.py` | 模擬 4 週照護紀錄（§5.3） |
+| `fog_log.py`、`simulate.py` | 模擬 4 週照護紀錄（§5.4） |
 | `__main__.py` | CLI：單一問題、`--demo`、`--report`；讀 `.env` |
 
 | 工具 | 內容 |
@@ -180,7 +180,7 @@ flowchart TD
 
 期間參數：`this_week`（紀錄最後一天往前 7 天）、`last_week`、`last_4_weeks`。
 
-失敗處理：Gemini 呼叫失敗（網路、額度、key 錯誤）→ 自動改用離線模式並在回答開頭註明；工具名稱或參數錯誤 → 把錯誤回傳給模型讓它修正，不中斷；程式本身的錯誤不會被當成 Gemini 失敗而隱藏。
+失敗處理：Gemini 呼叫失敗（網路、額度、key 錯誤）→ 自動改用離線模式並在回答開頭註明；工具呼叫丟出 `TypeError`／`ValueError`（名稱或參數錯誤）→ 把錯誤回傳給模型讓它修正，不中斷（工具內部的程式錯誤若剛好是這兩種例外，也會被當成參數錯誤）；其他例外不會被當成 Gemini 失敗而隱藏。
 
 ### 4.5 知識庫（`src/knowledge.py`、`knowledge/`）
 
@@ -254,7 +254,7 @@ src.agent.simulate ──▶ data/events.db：fog_log（模擬 4 週）
 | 方法 | 設定 |
 |---|---|
 | Freeze Index 門檻法 | `freeze_index_vert > a` 且 `power_total_vert > b`；a、b 在每一折的訓練受試者上以 grid search 取最佳 F1 |
-| Logistic Regression | signed log 壓縮頻帶功率 → 標準化 → LR，`class_weight="balanced"` |
+| Logistic Regression | 全部 28 個特徵先取 signed log（頻帶功率跨好幾個數量級）→ 標準化 → LR，`class_weight="balanced"` |
 | Random Forest | 200 棵樹、`min_samples_leaf=5`、`class_weight="balanced_subsample"` |
 | **完整系統**：RF＋平滑 | RF 機率的 4 視窗（2 秒）因果移動平均 ≥ 0.5 才警報 |
 
@@ -272,7 +272,7 @@ src.agent.simulate ──▶ data/events.db：fog_log（模擬 4 週）
 ### 6.3 照護者端的分析
 
 - **統計**（`event_stats`、`distribution`）：pandas 計算次數、前期比較、平均持續、提示比例、時段與情境分布。
-- **異常日**：以最近 28 天的每日（次數、平均持續秒數）訓練 Isolation Forest，異常分數 ≥ 0.7 且次數或持續時間高於中位數才列為異常日；紀錄少於 14 天時不判斷。0.7 的依據：Liu et al. (2008) 指出分數接近 1 為明確異常、約 0.5 表示沒有明顯異常；sklearn 預設的 0.5 在 28 天的小樣本中會標出普通的日子。
+- **異常日**：以最近 28 天的每日（次數、平均持續秒數）訓練 Isolation Forest，異常分數 ≥ 0.7 且次數或持續時間高於中位數才列為異常日；28 天中有凍結的日子少於 14 天時不判斷。0.7 的依據：Liu et al. (2008) 指出分數接近 1 為明確異常、約 0.5 表示沒有明顯異常；sklearn 預設的 0.5 在 28 天的小樣本中會標出普通的日子。
 
 ## 7. Domain Knowledge
 
