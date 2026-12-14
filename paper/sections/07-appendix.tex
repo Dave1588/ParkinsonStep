@@ -1,66 +1,116 @@
-% 附錄：A2Z 對照與重現方式
-\section{A2Z 結構對照表}
-\label{app:a2z}
+% 附錄（單欄）：文獻整理表、領域深度研究、A2Z 寫作結構對照、重現方式
+\begin{landscape}
+\section{文獻整理表}
+\label{app:articles}
 
-本文各段開頭以 {\sffamily\bfseries\color{azblue}[字母]} 標示對應的 A2Z 項目，下表供逐項檢核。
+表~\ref{tab:articles} 逐篇整理第~\ref{sec:related} 節引用的主要文獻，AI 技術與領域知識各半。
 
-\begin{longtable}{>{\sffamily\bfseries\color{azblue}}l l l}
+\scriptsize
+\renewcommand{\arraystretch}{1.2}
+\setlength{\tabcolsep}{3pt}
+\begin{longtable}{>{\raggedright\arraybackslash}p{1.5cm}>{\raggedright\arraybackslash}p{0.7cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{3.0cm}}
+\caption{文獻整理表（Article Summary Table）。AI＝AI 技術類，D＝領域知識類；「推論」表示摘要未明述、由我們推論的限制。}
+\label{tab:articles}\\
 \toprule
-\normalfont 字母 & 項目 & 位置 \\
+Ref. & Year & Problem & AI Method & Domain Knowledge & Dataset & Findings & Limitation \\
+\midrule
+\endfirsthead
+\toprule
+Ref. & Year & Problem & AI Method & Domain Knowledge & Dataset & Findings & Limitation \\
 \midrule
 \endhead
-A & Attention Getter（研究動機） & 摘要 \\
-B & But（挑戰與缺口） & 摘要 \\
-C & Cure（核心解決方案） & 摘要 \\
-D & Development（方法設計） & 摘要 \\
-E & Experiments（實驗驗證） & 摘要 \\
-F & Findings（主要發現） & 摘要 \\
+\bottomrule
+\endfoot
+\multicolumn{8}{l}{\textbf{AI 技術}} \\
+\cite{moore2008ambulatory} AI & 2008 & 以客觀方法監測凍結 & Freeze Index 門檻 & 凍結時 3--8~Hz 顫抖 & 腳踝 IMU、患者行走 & 提出 Freeze Index，作為後續研究的經典基準 & 需個人化門檻；靜止時不穩定（推論） \\
+\cite{bachlin2010wearable} AI & 2010 & 穿戴式即時偵測與提示 & FI＋總功率門檻，線上偵測 & 按需聽覺提示 & Daphnet（10 位患者） & 實現在凍結時才提示的穿戴助理 & 樣本小、實驗室情境（推論） \\
+\cite{salomon2024contest} AI & 2024 & 缺乏廣泛適用的客觀偵測方法 & 全球 ML 競賽（穿戴感測器） & 凍結影響 38--65\% 患者 & 競賽資料＋24/7 居家資料 & 1,379 隊、24,862 份方案；優勝方案高準確度、高特異度，揭示時段型態 & 以下背感測器為主，未涵蓋裝置端即時部署（推論） \\
+\cite{gregorcic2025review} AI & 2025 & 穿戴感測器偵測凍結的實用性 & 回顧 ML 與自適應演算法 & 凍結導致跌倒與失去獨立 & 43 篇研究 & 加速度計使用率逾九成；僅 9 篇在真實生活測試，表現較不一致 & 配戴位置未標準化 \\
+\cite{lopes2025parcur} AI & 2025 & 現有提示裝置昂貴、顯眼 & 踝戴 IMU、14 頻域特徵、線上偵測 & 凍結與跌倒、失能相關 & Daphnet＋小規模可用性試驗 & 發作後 0.7 秒內觸發；sensitivity 94.9\%、specificity 91.3\% & 屬初步可行性研究，規模小 \\
+\cite{salomon2026leaderboard} AI & 2026 & 競賽優勝模型能否遷移 & 優勝深度學習模型外部驗證 & 影片標註為金標準 & 12 位患者居家影片＋下背加速度 & 部分模型表現明顯下降；第三名模型遷移良好 & 計算發作次數或亞型需更多感測器 \\
+\cite{lin2026crossdataset} AI & 2026 & 實驗室與日常生活的落差 & TCN，比較 5 種不平衡處理 & 凍結影響 38--65\% 晚期患者 & Daphnet（10 人）＋日常生活資料（35 人） & 實驗室 F1 \lit{0.9999}，日常生活 F1 \lit{0.55}（落差 83\%） & 實驗室成功不保證真實可用 \\
+\cite{yang2026multicentre} AI & 2026 & 不同世代間的異質性 & IMU 深度學習＋少量資料微調 & 影片標註耗時 & 本地 85 人＋6 個外部世代 256 人 & 凍結時間比例 ICC 本地 \lit{0.886}、外部 \lit{0.562}；微調 50 分鐘後 \lit{0.732} & 統一標準仍在發展 \\
+\cite{vanderlaan2026cue2walk} AI & 2026 & 手動或持續提示的負擔 & 加速度偵測＋個人化參數 & 外部提示可克服凍結 & 24 位居家患者＋影片標註 & sensitivity 28.2\% $\rightarrow$ 89.1\%（個人化）；延遲 1.6 秒 & 臨床有效性待驗證 \\
+\cite{merrill2026phia} AI & 2026 & LLM 難以做穿戴資料的數值推理 & LLM 代理人：多步推理、程式碼、檢索 & 行為健康、穿戴追蹤 & 兩個基準，逾 4,000 題 & 數值題準確率 84\%，優於程式碼生成基線 & 對象為一般族群，未涉及神經疾病照護（推論） \\
+\cite{lange2026jaimes} AI & 2026 & 病患端聊天機器人的真實安全性 & RAG＋對話層級監測 & 巴金森氏症衛教、緊急轉介 & 129 天、2,035 段對話 & 88.6\% 評為良好；抽查仍有 4\% 含關鍵臨床錯誤 & 自動化指標漏掉關鍵失誤，需專家審查 \\
 \midrule
-G & General（研究背景） & 第~\ref{sec:intro} 節 \\
-H & However（現有挑戰） & 第~\ref{sec:intro} 節 \\
-I & In Literature（既有研究） & 第~\ref{sec:intro} 節 \\
-J & Judgement（批判分析） & 第~\ref{sec:intro} 節 \\
-K & Keypoint（主要貢獻） & 第~\ref{sec:intro} 節 \\
-L & List the Organization（文章架構） & 第~\ref{sec:intro} 節 \\
+\multicolumn{8}{l}{\textbf{領域知識}} \\
+\cite{su2025projections} D & 2025 & 推估 2050 年盛行率 & --- & 人口老化為主要驅動 & GBD 2021 & 2050 年 2,520 萬人，較 2021 年增加 112\% & 模型推估，依賴 GBD 資料品質（推論） \\
+\cite{nutt2011fog} D & 2011 & 凍結的臨床現象與機轉 & --- & 定義、誘因、機轉假說 & 文獻回顧 & 凍結是陣發、受情境觸發的步態障礙 & 機轉仍未明（推論） \\
+\cite{gilat2026definition} D & 2026 & 凍結缺乏共識定義 & --- & ICFOG 臨床與技術定義 & 專家共識 & 凍結具陣發性與異質性，難以測量與治療 & 立場聲明，待實證（推論） \\
+\cite{gulke2026whatsnew} D & 2026 & 凍結研究最新進展 & --- & 新定義、標準化測試、非多巴胺機轉 & 敘述性回顧 & 領域走向個人化、以生物標記為基礎的按需治療 & 新測試仍在評估中 \\
+\cite{hausdorff2026upstream} D & 2026 & 凍結為何在特定時刻發生 & ---（整合穿戴感測證據） & 前驅、亞臨床、凍結前、發作的多階段框架 & 文獻整合 & 步態動態變化可在凍結前數秒出現 & 概念框架，需實證 \\
+\cite{tosserams2026prevention} D & 2026 & 最佳治療下凍結仍致失能 & --- & 可介入危險因子：運動、營養、避免脈衝式 levodopa 等 & 敘述性回顧 & 提出凍結次級預防路徑 & 證據多為關聯性（推論） \\
+\cite{sun2026cueing} D & 2026 & 重複提示訓練的效果 & --- & 外部提示為非藥物策略 & RCT 統合分析（訓練 $\ge$ 2 週） & 凍結嚴重度改善不顯著（SMD $-\lit{0.30}$）；TUG 顯著改善（SMD $-\lit{0.65}$） & 異質性高，證據等級低 \\
+\cite{wu2026wearable} D & 2026 & 穿戴介入的臨床效益 & --- & ICF 框架 & 9 篇 RCT、260 人 & 步幅增加 \lit{0.10}~m；凍結問卷改善不顯著 & 需更大、更長期的 RCT \\
+\cite{kim2026ras} D & 2026 & 穿戴式節律聽覺刺激的效果 & --- & 節律聽覺刺激 & 11 篇 RCT & 步速（SMD \lit{0.49}）與平衡（SMD \lit{0.40}）改善；凍結問卷無顯著差異 & 對凍結本身無顯著效果 \\
+\cite{bath2026rehab} D & 2026 & 凍結患者復健的運動與非運動結果 & --- & 凍結涉及運動、認知、邊緣系統 & 系統性回顧與統合分析（姿勢控制 $n=458$） & 姿勢控制 $d=\lit{0.49}$；邊緣系統 $d=-\lit{0.08}$（不顯著） & 多為組內前後比較 \\
+\cite{lim2005cueing} D & 2005 & 外部節律提示對步態的效果 & --- & 聽覺、視覺、觸覺提示 & 系統性回顧 & 提示可改善步速等步態參數 & 長期效果與凍結效果證據有限（推論） \\
+\end{longtable}
+\end{landscape}
+
+\input{sections/03-deep-research}
+
+\section{A2Z 寫作結構對照}
+\label{app:a2z}
+
+本文依 A2Z 寫作法組織（摘要 A--F、緒論 G--L、相關研究 M--O、所提方法 PA--PM、實驗 Q--V、結論 W--Z）。下表列出各項在本文中的位置，供逐項檢核；領域深度研究見附錄~\ref{sec:deep}。
+
+\begin{longtable}{>{\sffamily\bfseries\color{azblue}}l l l r}
+\toprule
+\normalfont 字母 & 項目 & 位置 & 頁 \\
 \midrule
-M & Methods（既有方法分類） & 第~\ref{sec:related} 節 \\
-N & New Proposed（近期趨勢） & 第~\ref{sec:related} 節 \\
-O & Organize（比較與文獻整理表） & 第~\ref{sec:related} 節、表~\ref{tab:compare}、表~\ref{tab:articles} \\
+\endhead
+A & Attention Getter（研究動機） & 摘要 & \pageref{az:A} \\
+B & But（挑戰與缺口） & 摘要 & \pageref{az:B} \\
+C & Cure（核心解決方案） & 摘要 & \pageref{az:C} \\
+D & Development（方法設計） & 摘要 & \pageref{az:D} \\
+E & Experiments（實驗驗證） & 摘要 & \pageref{az:E} \\
+F & Findings（主要發現） & 摘要 & \pageref{az:F} \\
 \midrule
---- & Deep Research（5 思維／3 爭論／10 問題） & 第~\ref{sec:deep} 節 \\
+G & General（研究背景） & 第~\ref{az:G} 節 & \pageref{az:G} \\
+H & However（現有挑戰） & 第~\ref{az:H} 節 & \pageref{az:H} \\
+I & In Literature（既有研究） & 第~\ref{az:I} 節 & \pageref{az:I} \\
+J & Judgement（批判分析） & 第~\ref{az:J} 節 & \pageref{az:J} \\
+K & Keypoint（主要貢獻） & 第~\ref{az:K} 節 & \pageref{az:K} \\
+L & List the Organization（文章架構） & 第~\ref{az:L} 節 & \pageref{az:L} \\
 \midrule
-PA & Aim / Statement（問題定義） & 第~\ref{sec:proposed} 節、式~\eqref{eq:objective} \\
-PB & Based On（理論基礎） & 第~\ref{sec:proposed} 節 \\
-PC & Cure / Cause（原因與解法） & 表~\ref{tab:cause} \\
-PD & Design（整體架構） & 圖~\ref{fig:architecture} \\
-PE & Paper Elements（符號） & 表~\ref{tab:notation} \\
-PF & Formulation（數學模型） & 式~\eqref{eq:smoothing}、\eqref{eq:latency} \\
-PG & Graph（流程圖） & 圖~\ref{fig:flowchart} \\
-PH & How（核心機制） & 第~\ref{sec:proposed} 節 \\
-PI & Implementation（演算法） & 演算法~\ref{alg:live}--\ref{alg:loso} \\
-PJ & Jump to an Example（範例） & 第~\ref{sec:proposed} 節 \\
-PK & Key Points（主要創新） & 第~\ref{sec:proposed} 節 \\
-PL & Later How（驗證規劃） & RQ1--RQ3 \\
-PM & Math（複雜度與延遲分析） & 第~\ref{sec:proposed} 節 \\
+M & Methods（既有方法分類） & 第~\ref{az:M} 節 & \pageref{az:M} \\
+N & New Proposed（近期趨勢） & 第~\ref{az:N} 節 & \pageref{az:N} \\
+O & Organize（比較與整理） & 第~\ref{az:O} 節 & \pageref{az:O} \\
 \midrule
-Q & Quality \& Quantity（指標） & 第~\ref{sec:exp} 節 \\
-R & Related Methods（比較方法） & 第~\ref{sec:exp} 節 \\
-S & Simulation Setup（實驗設定） & 第~\ref{sec:exp} 節 \\
-T & Tuning Parameters（參數分析） & 表~\ref{tab:threshold}--\ref{tab:window}、圖~\ref{fig:sweeps} \\
-U & Useful Results（主要結果） & 表~\ref{tab:baselines}、\ref{tab:subjects}、\ref{tab:importance}；圖~\ref{fig:baselines}--\ref{fig:importance} \\
-V & Verify Effectiveness（驗證） & 第~\ref{sec:exp} 節 RQ1--RQ3 \\
+PA & Aim / Statement（問題定義） & 第~\ref{az:PA} 節 & \pageref{az:PA} \\
+PB & Based On（理論基礎） & 第~\ref{az:PB} 節 & \pageref{az:PB} \\
+PC & Cure / Cause（原因與解法） & 第~\ref{az:PC} 節 & \pageref{az:PC} \\
+PD & Design（整體架構） & 第~\ref{az:PD} 節 & \pageref{az:PD} \\
+PE & Paper Elements（符號） & 第~\ref{az:PE} 節 & \pageref{az:PE} \\
+PF & Formulation（數學模型） & 第~\ref{az:PF} 節 & \pageref{az:PF} \\
+PG & Graph（流程圖） & 第~\ref{az:PG} 節 & \pageref{az:PG} \\
+PH & How（核心機制） & 第~\ref{az:PH} 節 & \pageref{az:PH} \\
+PI & Implementation（演算法） & 第~\ref{az:PI} 節 & \pageref{az:PI} \\
+PJ & Jump to an Example（範例） & 第~\ref{az:PJ} 節 & \pageref{az:PJ} \\
+PK & Key Points（主要創新） & 第~\ref{az:PK} 節 & \pageref{az:PK} \\
+PL & Later How（驗證規劃） & 第~\ref{az:PL} 節 & \pageref{az:PL} \\
+PM & Math（複雜度分析） & 第~\ref{az:PM} 節 & \pageref{az:PM} \\
 \midrule
-W & What Proposed（研究回顧） & 第~\ref{sec:conclusion} 節 \\
-X & eXcel（方法優勢） & 第~\ref{sec:conclusion} 節 \\
-Y & Yields（主要成果） & 第~\ref{sec:conclusion} 節 \\
-Z & Zen（限制與未來研究） & 第~\ref{sec:conclusion} 節 \\
+Q & Quality \& Quantity（指標） & 第~\ref{az:Q} 節 & \pageref{az:Q} \\
+R & Related Methods（比較方法） & 第~\ref{az:R} 節 & \pageref{az:R} \\
+S & Simulation Setup（實驗設定） & 第~\ref{az:S} 節 & \pageref{az:S} \\
+T & Tuning Parameters（參數分析） & 第~\ref{az:T} 節 & \pageref{az:T} \\
+U & Useful Results（主要結果） & 第~\ref{az:U} 節 & \pageref{az:U} \\
+V & Verify Effectiveness（驗證） & 第~\ref{az:V} 節 & \pageref{az:V} \\
+\midrule
+W & What Proposed（研究回顧） & 第~\ref{az:W} 節 & \pageref{az:W} \\
+X & eXcel（方法優勢） & 第~\ref{az:X} 節 & \pageref{az:X} \\
+Y & Yields（主要成果） & 第~\ref{az:Y} 節 & \pageref{az:Y} \\
+Z & Zen（限制與未來研究） & 第~\ref{az:Z} 節 & \pageref{az:Z} \\
 \bottomrule
 \end{longtable}
 
 \section{重現方式}
 \label{app:repro}
 
-程式碼、資料下載腳本與全部結果位於專題 GitHub repository（README.md 與 DESIGN.md 有完整說明）。
+程式碼、資料下載腳本與全部實驗結果公開於 \url{https://github.com/Dave1588/ParkinsonStep}。
 
 \begin{verbatim}
 py -3.12 -m venv .venv

@@ -1,33 +1,33 @@
 % 緒論：G–L
-\section{緒論（Introduction）}
+\section{緒論}
 \label{sec:intro}
 
 \az{G}{General}
-巴金森氏症的盛行率隨人口老化快速上升\citep{su2025projections}。在運動症狀中，步態凍結被定義為「儘管有意圖行走，雙腳卻短暫、陣發性地無法有效前進」\citep{giladi2008definition,nutt2011fog}，常在轉身、通過門口、起步與雙重任務時出現\citep{schaafsma2003subtypes,spildooren2010dual}，且與跌倒高度相關\citep{allen2013falls}。臨床上，外部節律提示（聽覺節拍、視覺線索、觸覺震動）能幫助患者恢復步伐\citep{lim2005cueing,nieuwboer2007rescue}，2026 年的新定義與回顧也指出臨床正走向個人化、按需的處置\citep{gilat2026definition,gulke2026whatsnew}；而穿戴式慣性感測器（Inertial Measurement Unit, IMU）與邊緣運算的普及，使「在家中、在凍結當下」提供協助成為可能\citep{bachlin2010wearable,sweeney2019review}。
+巴金森氏症的盛行率隨人口老化快速上升\cite{su2025projections}。在運動症狀中，步態凍結被定義為「儘管有意圖行走，雙腳卻短暫、陣發性地無法有效前進」\cite{giladi2008definition,nutt2011fog}，常在轉身、通過門口、起步與雙重任務時出現\cite{schaafsma2003subtypes,spildooren2010dual}，且與跌倒高度相關\cite{allen2013falls}。臨床上，外部節律提示（聽覺節拍、視覺線索、觸覺震動）能幫助患者恢復步伐\cite{lim2005cueing,nieuwboer2007rescue}，2026 年的新定義與回顧也指出臨床正走向個人化、按需的處置\cite{gilat2026definition,gulke2026whatsnew}；而穿戴式慣性感測器（Inertial Measurement Unit, IMU）與邊緣運算的普及，使「在家中、在凍結當下」提供協助成為可能\cite{bachlin2010wearable,sweeney2019review}。
 
 \az{H}{However}
 要把偵測與提示做成可日常使用的系統，仍有四個挑戰：
 \begin{enumerate}[label=\textbf{挑戰 \arabic*}：,leftmargin=*]
   \item \textbf{即時性}：提示必須在凍結發生後數秒內出現才有意義，因此偵測只能使用「目前與過去」的資料，不能像離線分析一樣看完整段訊號。
-  \item \textbf{誤報}：對患者而言，每一次誤報都是一次錯誤的震動；誤報太多會讓患者關掉裝置。持續提示本身也會因習慣化而失效\citep{ginis2018cueing}。
+  \item \textbf{誤報}：對患者而言，每一次誤報都是一次錯誤的震動；誤報太多會讓患者關掉裝置。持續提示本身也會因習慣化而失效\cite{ginis2018cueing}。
   \item \textbf{跨患者泛化}：凍結型態因人而異，在同一批患者上訓練與測試的結果會高估真實表現。
-  \item \textbf{照護者的理解}：凍結的次數、時段與情境是調整藥物與復健的線索\citep{nonnekes2015management}，但原始感測資料對照護者與物理治療師沒有意義。
+  \item \textbf{照護者的理解}：凍結的次數、時段與情境是調整藥物與復健的線索\cite{nonnekes2015management}，但原始感測資料對照護者與物理治療師沒有意義。
 \end{enumerate}
 
 \az{I}{In Literature}
-FoG 偵測的研究脈絡大致由簡到繁：早期以 Freeze Index（3--8~Hz 與 0.5--3~Hz 功率比）的門檻規則為主\citep{moore2008ambulatory,bachlin2010wearable}；接著以手工特徵加上傳統機器學習分類；近年則以深度學習與大規模公開競賽推進\citep{salomon2024contest,yang2026multicentre}，並開始正視實驗室與居家之間的部署落差\citep{lin2026crossdataset,salomon2026leaderboard}；同時出現以大型語言模型處理穿戴資料\citep{merrill2026phia}與巴金森氏症衛教問答\citep{lange2026jaimes}的研究（詳見第~\ref{sec:related} 節）。
+FoG 偵測的研究脈絡大致由簡到繁：早期以 Freeze Index（3--8~Hz 與 0.5--3~Hz 功率比）的門檻規則為主\cite{moore2008ambulatory,bachlin2010wearable}；接著以手工特徵加上傳統機器學習分類；近年則以深度學習與大規模公開競賽推進\cite{salomon2024contest,yang2026multicentre}，並開始正視實驗室與居家之間的部署落差\cite{lin2026crossdataset,salomon2026leaderboard}；同時出現以大型語言模型處理穿戴資料\cite{merrill2026phia}與巴金森氏症衛教問答\cite{lange2026jaimes}的研究（詳見第~\ref{sec:related} 節）。
 
 \az{J}{Judgement}
-這些研究的優點是分類能力持續進步，然而多數只報告離線的視窗或片段層級準確率，且在日常生活資料上表現明顯下降\citep{gregorcic2025review,lin2026crossdataset}；能直接回答「凍結後多久會提示？每小時錯誤提示幾次？」的研究較少，且深度模型的運算與可解釋性成本，對以鞋墊為目標的低功耗裝置並不友善。另一方面，LLM 代理人擅長理解與解釋，但即使是經過設計的巴金森氏症聊天機器人仍會出現關鍵臨床錯誤\citep{lange2026jaimes}，不適合放在必須於 1 秒內完成、且不能出錯的控制迴路中。因此本研究的切入點是：\textbf{以可解釋的輕量模型負責即時偵測，以代理人負責照護者端的理解與解釋，並用事件層級的延遲與誤報來評估。}
+這些研究的優點是分類能力持續進步，然而多數只報告離線的視窗或片段層級準確率，且在日常生活資料上表現明顯下降\cite{gregorcic2025review,lin2026crossdataset}；能直接回答「凍結後多久會提示？每小時錯誤提示幾次？」的研究較少，且深度模型的運算與可解釋性成本，對以鞋墊為目標的低功耗裝置並不友善。另一方面，LLM 代理人擅長理解與解釋，但即使是經過設計的巴金森氏症聊天機器人仍會出現關鍵臨床錯誤\cite{lange2026jaimes}，不適合放在必須於 1 秒內完成、且不能出錯的控制迴路中。因此本研究的切入點是：\textbf{以可解釋的輕量模型負責即時偵測，以代理人負責照護者端的理解與解釋，並用事件層級的延遲與誤報來評估。}
 
 \az{K}{Keypoint}
 本研究的主要貢獻如下：
 \begin{enumerate}[label=(\arabic*),leftmargin=*]
-  \item \textbf{雙迴路的領域代理人架構}：即時迴路（偵測→提示，LLM 不參與）與照護者迴路（理解→工具→知識→建議）分離，兩者共用同一個事件資料庫；架構完整對應作業規範的 \circled{1}--\circled{8} 模組。
+  \item \textbf{雙迴路的領域代理人架構}：即時迴路（偵測→提示，LLM 不參與）與照護者迴路（理解→工具→知識→建議）分離，兩者共用同一個事件資料庫；架構由 \circled{1}--\circled{8} 八個模組組成（圖~\ref{fig:architecture}）。
   \item \textbf{可在裝置上重現的偵測機制}：28 個特徵（含 Freeze Index）＋Random Forest＋因果平滑，批次實驗與即時串流共用同一份計算，並以「警報開始時只提示一次」降低習慣化。
   \item \textbf{事先固定規則的事件層級評估}：在 Leave-One-Subject-Out 下同時報告視窗層級指標、事件偵測率、偵測延遲與每小時誤報，並以參數分析呈現取捨而非事後挑選最佳值。
   \item \textbf{可查證的照護者知識整合}：14 張經 DOI 查證的知識卡、TF-IDF 檢索與自動附加的出處與醫療免責聲明。
 \end{enumerate}
 
 \az{L}{List the Organization}
-第~\ref{sec:related} 節回顧 AI 與領域知識兩方面的相關研究並整理文獻表；第~\ref{sec:deep} 節為 Deep Research（五個核心思維、三個爭論、十個深度問題）；第~\ref{sec:proposed} 節說明所提方法（PA--PM）；第~\ref{sec:exp} 節為實驗（Q--V）；第~\ref{sec:conclusion} 節為結論（W--Z）。附錄~\ref{app:a2z} 列出 A2Z 各字母對應的章節。
+第~\ref{sec:related} 節回顧 AI 技術與領域知識兩方面的相關研究；第~\ref{sec:proposed} 節說明所提方法；第~\ref{sec:exp} 節為實驗與結果；第~\ref{sec:discussion} 節討論限制與未來研究；第~\ref{sec:conclusion} 節為結論。附錄提供逐篇文獻整理表、領域深度研究（核心思維、主要爭議與深度問題）、寫作結構對照與重現方式。

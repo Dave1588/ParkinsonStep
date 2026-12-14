@@ -1,13 +1,16 @@
-# 論文（LaTeX，A2Z 結構）
+# 論文（LaTeX，IEEE Transactions 期刊格式）
 
-`paper/` 是一個可以直接上傳到 Overleaf 的完整專案：XeLaTeX ＋ xeCJK，繁體中文為主。
+`paper/` 是一個可以直接上傳到 Overleaf 的完整專案：IEEEtran（journal）＋ XeLaTeX ＋ xeCJK，繁體中文為主；參考文獻用 biblatex（`style=ieee`，印出 DOI）＋ biber。
+
+正文依 A2Z 寫作法組織，但不顯示 A2Z 標籤（`\az{字母}{名稱}` 只放 `\label`）；對照表、逐篇文獻整理表與領域深度研究（Deep Research）都在附錄（單欄）。
 
 ## 檔案
 
 | 檔案 | 內容 |
 |---|---|
-| `main.tex` | 主檔：版面、字型、套件、各章 `\input` |
-| `sections/00-abstract.tex` … `07-appendix.tex` | 摘要（A–F）、緒論（G–L）、相關研究（M–O＋文獻整理表）、Deep Research、所提方法（PA–PM）、實驗（Q–V）、結論（W–Z）、附錄（A2Z 對照表、重現方式） |
+| `main.tex` | 主檔：IEEEtran journal、字型、套件、作者、各章 `\input` |
+| `sections/00-abstract.tex` … `06-conclusion.tex` | 摘要（A–F）、緒論（G–L）、相關研究（M–O）、所提方法（PA–PM）、實驗（Q–V）、討論與限制（Z）、結論（W–Y） |
+| `sections/07-appendix.tex`、`03-deep-research.tex` | 附錄：文獻整理表（8 欄）、領域深度研究、A2Z 對照表、重現方式 |
 | `figures/architecture.tex`、`figures/flowchart.tex` | 架構圖與流程圖（TikZ，直接編譯，不需要圖檔） |
 | `figures/*.png` | 實驗結果圖，**由程式從 `results/` 複製**，請勿手改 |
 | `generated/results.tex` | 所有實驗數字（`\res{key}`）與結果表格，**由程式從 `results/` 產生**，請勿手改 |
@@ -19,16 +22,21 @@
 1. 進入 `paper/` 資料夾，全選裡面的檔案與資料夾後壓縮成 zip（zip 的最上層直接就是 `main.tex`、`latexmkrc`、`sections/`、`figures/`、`generated/`、`references.bib`）。
 2. Overleaf → **New Project → Upload Project** → 選 zip。
 3. 編譯器：專案內的 `latexmkrc` 會自動改用 XeLaTeX。保險起見也可以手動設定：左上 **Menu → Settings → Compiler → XeLaTeX**，**Main document** 選 `main.tex`。
-4. 按 **Recompile**。參考文獻（BibTeX）與交互參照由 Overleaf 自動多次編譯處理；若參考文獻顯示為 `[?]`，再按一次 Recompile。
+4. 按 **Recompile**。參考文獻（biber）與交互參照由 Overleaf 自動多次編譯處理；若參考文獻顯示為 `[?]`，再按一次 Recompile。
 
-字型：Overleaf 內建 Noto Serif／Sans CJK TC，`main.tex` 會自動使用；在本機 Windows 編譯時會改用微軟正黑體。
+字型：英文為 TeX Gyre Termes（Times 系）。中文在 Overleaf 用內建的 Noto Serif／Sans CJK TC；在本機 Windows 改用新細明體（內文）與微軟正黑體（無襯線）。
 
-本機編譯（需安裝 TeX Live 或 MiKTeX）：
+本機編譯（MiKTeX，缺少的套件會自動安裝；需要 `tex-gyre` 字型套件）：
 
 ```bash
 cd paper
-latexmk main.tex        # latexmkrc 已指定 XeLaTeX
+xelatex main.tex
+biber main
+xelatex main.tex
+xelatex main.tex
 ```
+
+有 Perl 時也可以直接 `latexmk main.tex`（`latexmkrc` 已指定 XeLaTeX）。
 
 ## 更新實驗數字
 
