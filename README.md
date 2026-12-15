@@ -107,7 +107,7 @@ py -3.12 -m venv .venv
 
 ## Demo
 
-錄影或現場展示用的劇本（約 5 分鐘），先完成 How to Run 的 1、2 步，再 `streamlit run app/main.py`：
+現場展示用的劇本（約 5 分鐘；11–12 分鐘的完整影片腳本見 [video/video_script.md](video/video_script.md)），先完成 How to Run 的 1、2 步，再 `streamlit run app/main.py`：
 
 1. **即時監測**：S01、10 倍速、3 分鐘、震動、MQTT → 開始。約 18 秒播完：波形在凍結時（灰底）變成高頻抖動、機率越過門檻、狀態轉為「偵測到步態凍結」，右側出現提示紀錄（2026-12-14 實跑 3 次）；結束時顯示延遲遠低於 1 秒。
 2. **事件歷史 → 即時 Demo 紀錄**：選剛才的 session，看每次提示是正確或誤報。
