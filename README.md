@@ -12,6 +12,8 @@
 
 系統架構、元件、資料、演算法、程式對應與實驗結果見 **[DESIGN.md](DESIGN.md)**。
 
+**專題影片**（簡報與 Demo，11 分 55 秒）：<https://youtu.be/WB8sKi23O-A>
+
 **線上 Demo**：<https://parkinsonstep-at5qwhgvcqkvgdq3mrlesg.streamlit.app/>（Streamlit Community Cloud）。第一次開啟時會自動下載 Daphnet 並訓練偵測模型，約需 5 分鐘（本機實測 278 秒）；之後就直接進入 Dashboard。
 
 > 本系統為課程專題的研究原型，僅供參考，不能取代醫師或物理治療師的專業判斷。照護紀錄為模擬資料。
