@@ -39,6 +39,16 @@ _STYLE = {
 
 def _cjk_font() -> list[str]:
     installed = {f.name for f in font_manager.fontManager.ttflist}
+    if not installed.intersection(CJK_FONTS):
+        # matplotlib's font cache can predate a font installed later (e.g. packages.txt on Streamlit Cloud):
+        # register CJK files found on the system directly.
+        for path in font_manager.findSystemFonts():
+            if "CJK" in Path(path).name:
+                try:
+                    font_manager.fontManager.addfont(path)
+                except (OSError, RuntimeError, ValueError):
+                    continue
+        installed = {f.name for f in font_manager.fontManager.ttflist}
     return [name for name in CJK_FONTS if name in installed][:1] + ["DejaVu Sans"]
 
 
