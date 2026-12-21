@@ -11,7 +11,7 @@
 - 目前編譯結果：**5 頁**（Times 字型 TeX Gyre Termes），0 錯誤、0 超出版面。
 - 本機（MiKTeX）：`xelatex conference.tex` → `biber conference` → `xelatex conference.tex` 兩次，輸出 `conference.pdf`（PDF 與暫存檔不進 git）。
 - Overleaf：上傳方式同下，**Main document 改選 `conference.tex`**。
-- 投稿前要補：作者的英文姓名、email，以及學程的官方英文名稱（`conference.tex` 標有 TODO）；並依研討會的 call for papers 確認頁數上限。
+- 作者：Ta-Wei Lee（李達威）、Ai-Chen Lin（林愛真），Department of Artificial Intelligence and Data Science, National Chung Hsing University；不列 email。投稿前依研討會的 call for papers 確認頁數上限。
 - 引用的 24 篇文獻都已在官方頁面查證並截圖，紀錄在 [`docs/reference-check/`](../docs/reference-check/README.md)。
 - 和中文版的差異：Deep Research、逐篇文獻整理表、流程圖、照護者代理人與 LOSO 的虛擬碼只在中文版；英文版保留架構圖、演算法 1、主結果表、平滑參數表與門檻參數圖。
 

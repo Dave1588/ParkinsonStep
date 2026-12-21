@@ -12,9 +12,6 @@
 % Times-style text font required by IEEE; loaded by file name so MiKTeX and Overleaf (TeX Live) both find it.
 \setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
   ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
-% Chinese glyphs appear only in the authors' names; a font switch avoids xeCJK (which clashes with TikZ here).
-\IfFontExistsTF{Noto Serif CJK TC}{\newfontfamily\cjk{Noto Serif CJK TC}}{%
-  \IfFontExistsTF{PMingLiU}{\newfontfamily\cjk{PMingLiU}}{\newfontfamily\cjk{FandolSong-Regular.otf}}}
 
 % ---------- Packages ----------
 \usepackage{amsmath,amssymb}
@@ -48,9 +45,9 @@
 
 \title{ParkinsonStep: A Dual-Loop Domain AI Agent for Real-Time Freezing-of-Gait Detection and On-Demand Cueing}
 
-% TODO: replace with the authors' official English names and e-mail addresses before submission.
-\author{\IEEEauthorblockN{{\cjk 李達威}\IEEEauthorrefmark{1} and {\cjk 林愛真}\IEEEauthorrefmark{1}}
-\IEEEauthorblockA{\IEEEauthorrefmark{1}In-Service Master's Program in Artificial Intelligence and Data Science\\
+% English names: Wade-Giles romanization of 李達威 and 林愛真.
+\author{\IEEEauthorblockN{Ta-Wei Lee and Ai-Chen Lin}
+\IEEEauthorblockA{Department of Artificial Intelligence and Data Science\\
 National Chung Hsing University, Taichung, Taiwan}}
 
 \maketitle
