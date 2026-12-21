@@ -12,7 +12,7 @@
 
 系統架構、元件、資料、演算法、程式對應與實驗結果見 **[DESIGN.md](DESIGN.md)**。
 
-**線上 Demo**：（Streamlit Community Cloud 網址部署後填入）。第一次開啟時會自動下載 Daphnet 並訓練偵測模型，約需 5 分鐘（本機實測 278 秒）；之後就直接進入 Dashboard。
+**線上 Demo**：<https://parkinsonstep-at5qwhgvcqkvgdq3mrlesg.streamlit.app/>（Streamlit Community Cloud）。第一次開啟時會自動下載 Daphnet 並訓練偵測模型，約需 5 分鐘（本機實測 278 秒）；之後就直接進入 Dashboard。
 
 > 本系統為課程專題的研究原型，僅供參考，不能取代醫師或物理治療師的專業判斷。照護紀錄為模擬資料。
 
@@ -112,7 +112,7 @@ py -3.12 -m venv .venv
 
 現場展示用的劇本（約 5 分鐘；11–12 分鐘的完整影片腳本見 [video/video_script.md](video/video_script.md)），先完成 How to Run 的 1、2 步，再 `streamlit run app/main.py`：
 
-1. **即時監測**：S01、10 倍速、3 分鐘、震動、MQTT → 開始。約 18 秒播完：波形在凍結時（灰底）變成高頻抖動、機率越過門檻、狀態轉為「偵測到步態凍結」，右側出現提示紀錄（2026-12-14 實跑 3 次）；結束時顯示延遲遠低於 1 秒。
+1. **即時監測**：S01、5 倍速、3 分鐘、震動、MQTT → 開始。約 36 秒播完（雲端 Demo 用 5 倍速；本機可用 10 倍速，約 18 秒）：波形在凍結時（灰底）變成高頻抖動、機率越過門檻、狀態轉為「偵測到步態凍結」，右側出現提示紀錄（2026-12-14 實跑 3 次）；結束時顯示延遲遠低於 1 秒。
 2. **事件歷史 → 即時 Demo 紀錄**：選剛才的 session，看每次提示是正確或誤報。
 3. **事件歷史 → 照護紀錄**：本週次數、每日次數圖中的異常日、時段與情境分布。
 4. **照護者對話**：依序按 5 個示範問題（次數與上週比較 → 時段情境與異常日 → 轉身時的紀錄 → 震動提示有沒有用 → 週報），展開「工具」看 Agent 選了哪些工具；有 Gemini key 時同一頁改用 Gemini。
@@ -134,7 +134,8 @@ py -3.12 -m venv .venv
 1. 到 <https://share.streamlit.io> 用 GitHub 帳號登入，按 **Create app → Deploy a public app from GitHub**。
 2. Repository 選 `Dave1588/ParkinsonStep`，Branch `main`，Main file path `app/main.py`。
 3. **Advanced settings → Python version 選 3.12**（套件版本依 3.12 鎖定）。需要 Gemini 模式時，在 Secrets 填 `GEMINI_API_KEY = "..."`；不填就是離線模式。
-4. 按 Deploy。第一次啟動由 `src/dashboard/bootstrap.py` 下載 Daphnet（SHA-256 驗證）並訓練最終模型；MQTT broker 無法啟動時會自動退回 in-process queue。
+4. 按 Deploy。第一次啟動由 `src/dashboard/bootstrap.py` 下載 Daphnet（SHA-256 驗證）並訓練最終模型；MQTT broker 無法啟動時會自動退回 in-process queue。`packages.txt` 讓 Streamlit Cloud 安裝中文字型（週報圖表與 PDF 需要）。
+5. 雲端主機 CPU 較慢：10 倍速時實測延遲 p95 約 16 秒（視窗排隊），5 倍速約 0.8 秒、2 倍速約 0.2 秒，所以 Dashboard 預設 5 倍速。
 
 ## 專案結構
 

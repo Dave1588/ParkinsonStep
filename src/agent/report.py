@@ -22,7 +22,9 @@ if TYPE_CHECKING:
     from src.agent.tools import Toolbox
 
 SIMULATED_NOTE = "本報告的事件為模擬資料（虛擬鞋墊 Demo 只重播數分鐘的資料集，無法形成一週的紀錄）。"
-CJK_FONTS = ["Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", "PMingLiU", "MingLiU"]
+# "Noto Sans CJK JP" is how matplotlib names Debian's fonts-noto-cjk (installed on Streamlit Cloud via packages.txt);
+# it covers Traditional Chinese.
+CJK_FONTS = ["Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", "Noto Sans CJK JP", "PMingLiU", "MingLiU"]
 
 # Light-mode palette shared with experiments/figures.py.
 ACCENT, MUTED, ALERT = "#257de0", "#b8c9de", "#f47230"

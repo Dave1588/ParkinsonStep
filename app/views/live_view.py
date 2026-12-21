@@ -23,7 +23,7 @@ def render() -> None:
     with st.container(border=True):
         a, b, c, d, e = st.columns([1, 2, 1, 1.4, 1.6])
         subject = a.selectbox("受試者", SUBJECTS, key="subject", disabled=running)
-        speed = b.select_slider("播放倍速", SPEEDS, value=10, key="speed", disabled=running,
+        speed = b.select_slider("播放倍速", SPEEDS, value=5, key="speed", disabled=running,
                                 help="1 = 真實時間。超過 20 倍速時視窗會排隊等推論，延遲不再代表真實系統。")
         minutes = c.selectbox("播放分鐘", [1, 2, 3, 5], index=2, key="minutes", disabled=running,
                               help="從該受試者第一次凍結前 30 秒開始")
@@ -50,7 +50,7 @@ def render() -> None:
             running = not monitor.wait(5)  # still draining: keep the controls locked and the panel refreshing
 
     if monitor is None:
-        st.info("選好受試者與倍速後按「開始」。建議 S01、10 倍速：約 18 秒播完 3 分鐘資料，可看到多次凍結與提示。")
+        st.info("選好受試者與倍速後按「開始」。建議 S01、5 倍速：約 36 秒播完 3 分鐘資料，可看到多次凍結與提示。（雲端 Demo 主機 CPU 較慢，10 倍速以上視窗會排隊，延遲不代表真實系統。）")
         return
     if running:
         _live_panel()
