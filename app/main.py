@@ -18,6 +18,18 @@ import streamlit as st  # noqa: E402
 st.set_page_config(page_title="ParkinsonStep", page_icon="👣", layout="wide")
 
 from app.views import chat_view, history_view, live_view, report_view, results_view  # noqa: E402
+from src.dashboard import bootstrap  # noqa: E402
+
+
+@st.cache_resource(show_spinner=False)
+def _prepare_demo() -> str:
+    """Once per server: download Daphnet and train the detector if this machine lacks them (cloud demo)."""
+    return str(bootstrap.ensure_demo_inputs())
+
+
+if not bootstrap.demo_inputs_ready():
+    with st.spinner("第一次啟動：下載 Daphnet 資料集並訓練偵測模型，約需 5 分鐘，請勿關閉頁面…"):
+        _prepare_demo()
 
 PAGES = {
     "即時監測": live_view.render,

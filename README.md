@@ -12,6 +12,8 @@
 
 系統架構、元件、資料、演算法、程式對應與實驗結果見 **[DESIGN.md](DESIGN.md)**。
 
+**線上 Demo**：（Streamlit Community Cloud 網址部署後填入）。第一次開啟時會自動下載 Daphnet 並訓練偵測模型，約需 5 分鐘（本機實測 278 秒）；之後就直接進入 Dashboard。
+
 > 本系統為課程專題的研究原型，僅供參考，不能取代醫師或物理治療師的專業判斷。照護紀錄為模擬資料。
 
 ## 主要結果
@@ -68,7 +70,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m src.agent --report                         # 本週週報 → reports/weekly_report_<日期>.md／.pdf
 .venv\Scripts\python -m src.knowledge "鞋墊的震動提示有用嗎？"        # 知識卡檢索前 3 名與出處
 .venv\Scripts\python -m src.agent.simulate                         # 重新產生 4 週模擬照護紀錄（--end YYYY-MM-DD、--seed）
-.venv\Scripts\python -m slides.build_deck                          # 課堂簡報 A/B/C 三種樣式 → slides/ParkinsonStep{,-B,-C}.pptx（數字與圖取自 results/；只做一版：加參數 a、b 或 c）
+.venv\Scripts\python -m slides.build_deck                          # 課堂簡報 A/B/C 三種樣式 → slides/ParkinsonStep{,-B,-C}.pptx（數字與圖取自 results/；只做一版：加參數 a、b 或 c；繳交版為 C）
 ```
 
 **測試**：
@@ -104,6 +106,7 @@ py -3.12 -m venv .venv
 | `models/fog_detector.joblib` | `experiments.run_all` | 否 |
 | `data/events.db` | 即時 Demo（`sessions`／`windows`／`cues`）、`src.agent.simulate`（`fog_log`，第一次使用 Agent 時自動產生） | 否 |
 | `reports/` | 週報與 Agent 的圖 | 否 |
+| `slides/*.pptx` | `slides.build_deck` | 否（繳交版另外提交） |
 
 ## Demo
 
@@ -126,6 +129,13 @@ py -3.12 -m venv .venv
 
 缺少資料集或模型時，頁面會提示該跑哪個指令。
 
+### 部署到 Streamlit Community Cloud
+
+1. 到 <https://share.streamlit.io> 用 GitHub 帳號登入，按 **Create app → Deploy a public app from GitHub**。
+2. Repository 選 `Dave1588/ParkinsonStep`，Branch `main`，Main file path `app/main.py`。
+3. **Advanced settings → Python version 選 3.12**（套件版本依 3.12 鎖定）。需要 Gemini 模式時，在 Secrets 填 `GEMINI_API_KEY = "..."`；不填就是離線模式。
+4. 按 Deploy。第一次啟動由 `src/dashboard/bootstrap.py` 下載 Daphnet（SHA-256 驗證）並訓練最終模型；MQTT broker 無法啟動時會自動退回 in-process queue。
+
 ## 專案結構
 
 ```
@@ -139,11 +149,12 @@ src/
   knowledge.py      知識卡 TF-IDF 檢索
   stream/           虛擬鞋墊、MQTT、即時偵測、提示、事件資料庫、Demo
   agent/            照護者 Agent、LLM adapter（離線／Gemini）、工具、週報、模擬照護紀錄
-  dashboard/        Dashboard 用的背景串流與表格整理
+  dashboard/        Dashboard 用的背景串流與表格整理；bootstrap.py 在雲端第一次啟動時準備資料與模型
 experiments/        run_all.py（全部實驗）、figures.py
 knowledge/          14 張繁中知識卡（附查證過的出處）
 results/            實驗結果表與圖（進 git）
 docs/adr/           設計決定紀錄（視窗標籤、評估規則）
+docs/reference-check/ 論文引用文獻的查證紀錄與截圖
 tests/              pytest
 paper/ slides/ video/  論文、簡報、影片腳本
 ```

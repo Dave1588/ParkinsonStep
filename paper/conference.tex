@@ -1,0 +1,67 @@
+% ParkinsonStep — IEEE conference version (English, IEEEtran conference, target <= 6 pages)
+% Target venues: IEEE ICCE-TW 2027 / ICEIB 2027 (check the final page limit in the call for papers).
+% Compile: XeLaTeX + biber (latexmkrc forces XeLaTeX). On Overleaf set Main document = conference.tex.
+% Numbers: every experimental number comes from \res{key} in generated/results.tex
+%          (python -m experiments.paper_tex); tests/test_paper_tex.py also checks this file.
+% References: every cited entry was checked on 2026-12-21; see docs/reference-check/README.md.
+% The Chinese journal version is main.tex; this file shares references.bib, generated/ and figures/.
+\documentclass[conference]{IEEEtran}
+
+% ---------- Fonts (XeLaTeX) ----------
+\usepackage{fontspec}
+% Times-style text font required by IEEE; loaded by file name so MiKTeX and Overleaf (TeX Live) both find it.
+\setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+  ItalicFont=*-italic, BoldItalicFont=*-bolditalic]
+% Chinese glyphs appear only in the authors' names; a font switch avoids xeCJK (which clashes with TikZ here).
+\IfFontExistsTF{Noto Serif CJK TC}{\newfontfamily\cjk{Noto Serif CJK TC}}{%
+  \IfFontExistsTF{PMingLiU}{\newfontfamily\cjk{PMingLiU}}{\newfontfamily\cjk{FandolSong-Regular.otf}}}
+
+% ---------- Packages ----------
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{pifont}
+\usepackage[style=ieee,doi=true,url=false,isbn=false,maxnames=3,minnames=1,backend=biber]{biblatex}
+\addbibresource{references.bib}
+\renewcommand*{\bibfont}{\footnotesize}
+\usepackage{xurl}
+\usepackage[hidelinks,unicode]{hyperref}
+
+% ---------- Macros ----------
+\definecolor{azblue}{HTML}{1F5FA8}
+\definecolor{rtloop}{HTML}{FDEBDD}
+\definecolor{cgloop}{HTML}{E3EEFA}
+\DeclareRobustCommand{\circled}[1]{\ding{\numexpr171+#1\relax}}  % (1)-(8)
+\newcommand{\code}[1]{\texttt{\small #1}}
+% \lit{number}: a number that is not from results/ (literature, software version, single measurement);
+% the number-consistency test skips it.
+\newcommand{\lit}[1]{#1}
+
+\input{generated/results.tex}
+
+\begin{document}
+
+\title{ParkinsonStep: A Dual-Loop Domain AI Agent for Real-Time Freezing-of-Gait Detection and On-Demand Cueing}
+
+% TODO: replace with the authors' official English names and e-mail addresses before submission.
+\author{\IEEEauthorblockN{{\cjk 李達威}\IEEEauthorrefmark{1} and {\cjk 林愛真}\IEEEauthorrefmark{1}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}In-Service Master's Program in Artificial Intelligence and Data Science\\
+National Chung Hsing University, Taichung, Taiwan}}
+
+\maketitle
+
+\input{conference/00-abstract}
+\input{conference/01-introduction}
+\input{conference/02-related-work}
+\input{conference/03-method}
+\input{conference/04-experiments}
+\input{conference/05-conclusion}
+
+\printbibliography
+
+\end{document}

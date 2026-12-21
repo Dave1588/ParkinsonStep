@@ -1,0 +1,19 @@
+% Related work (A2Z: M--O). Every claim below was checked against the cited abstract
+% (docs/reference-check/README.md).
+\section{Related Work}
+\label{sec:related}
+
+\subsection{AI Methods for FoG Detection}
+\textbf{Spectral rules.} Moore \emph{et al.} observed high-frequency (3--8~Hz) leg movement during FoG and defined the Freeze Index (FI) as the power ratio between this ``freeze'' band and the 0.5--3~Hz locomotor band~\cite{moore2008ambulatory}. B\"achlin \emph{et al.} used frequency analysis of on-body acceleration in a wearable assistant that cued ten patients online during laboratory walking tasks~\cite{bachlin2010wearable}; the recordings, with 237 annotated FoG events, are public as the Daphnet dataset~\cite{daphnet2010dataset}. Such rules are interpretable and cheap but need per-patient thresholds.
+
+\textbf{Features and machine learning.} A 2025 systematic review of 43 studies found that accelerometers are used in more than 90\% of them, while only nine evaluated FoG detection in real-life settings~\cite{gregorcic2025review}. ParCuR, an ankle-worn device trained on Daphnet with 14 frequency-based features, triggers haptic stimulation within 0.7~s of onset with 94.9\% sensitivity and 91.3\% specificity~\cite{lopes2025parcur}. Cue2walk showed that personalization matters: in 24 patients at home, sensitivity rose from 28.2\% with standard settings to 89.1\% with personalized settings, with a latency of 1.6~s~\cite{vanderlaan2026cue2walk}.
+
+\textbf{Deep learning and deployment gaps.} A machine-learning contest attracted 1,379 teams from 83 countries and 24,862 solutions~\cite{salomon2024contest}, but some winning models dropped markedly in performance on new home recordings~\cite{salomon2026leaderboard}. A temporal convolutional network reached a laboratory F1 of \lit{0.9999} on Daphnet but only \lit{0.55} on daily-living data, an 83\% gap~\cite{lin2026crossdataset}. A multicentre study reported agreement (ICC) of \lit{0.886} locally but \lit{0.562} in external cohorts, improving to \lit{0.732} after fine-tuning with 50~min of external data~\cite{yang2026multicentre}.
+
+\textbf{LLM agents for health data.} PHIA, an LLM agent that combines multistep reasoning, code generation, and retrieval, achieved 84\% accuracy on objective numerical questions about wearable data~\cite{merrill2026phia}. In a real-world evaluation of a retrieval-augmented PD chatbot, 88.6\% of conversations were rated good, yet 4 of 100 sampled ``good'' conversations contained clinically critical errors missed by automated triage~\cite{lange2026jaimes}.
+
+\subsection{Domain Knowledge: Freezing and Cueing}
+FoG presents in different subtypes---shuffling forward, trembling in place, and total akinesia---and its frequency decreases with levodopa~\cite{schaafsma2003subtypes}. The International Consortium for Freezing of Gait recently proposed separate clinical and technical definitions~\cite{gilat2026definition}, and a new framework extends attention to the seconds before an episode (pre-FOG) and earlier stages~\cite{hausdorff2026upstream}. Cueing training improves gait-related mobility~\cite{nieuwboer2007rescue,ginis2018cueing}, but a 2026 meta-analysis of nine randomized trials found no significant reduction in FoG severity (SMD $-\lit{0.30}$, 95\% CI $-\lit{0.68}$ to $\lit{0.09}$)~\cite{sun2026cueing}.
+
+\subsection{Research Gap}
+Existing work has rapidly improved offline classification, but (i)~the event-level latency and false-alarm rate that determine whether on-demand cueing is tolerable are rarely reported together, and (ii)~LLM-based health assistants are not connected to real-time event records with safeguards against unsupported numbers. ParkinsonStep addresses both gaps with a causal, interpretable detector evaluated at the event level and a tool-restricted caregiver agent.

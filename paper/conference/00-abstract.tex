@@ -1,0 +1,8 @@
+% Abstract (A2Z: A--F)
+\begin{abstract}
+Freezing of gait (FoG) is an episodic gait disorder in Parkinson's disease that is closely linked to falls. External cueing helps patients resume walking, but on-demand cueing requires detecting each episode as it happens, and most detectors are evaluated offline without reporting detection latency or false alarms per hour. We present ParkinsonStep, a domain AI agent with two loops. A real-time loop replays ankle acceleration from the Daphnet dataset as a virtual insole over MQTT, extracts 28 time- and frequency-domain features including the Freeze Index from 2-s windows every 0.5~s, classifies them with a random forest, applies causal smoothing, and triggers a single cue at alarm onset without any language model in the loop. A caregiver loop uses a tool-calling agent (Gemini or offline rules) to answer natural-language questions from an event database and 14 verified knowledge cards, attaching sources and a medical disclaimer. In leave-one-subject-out evaluation on \res{data/subjects} patients (\res{data/events} FoG events), the full system reached the highest F1 (\res{rfs/f1}) and specificity (\res{rfs/spec}) among four methods and reduced false alarms from \res{rf/fah} to \res{rfs/fah} per hour relative to an unsmoothed random forest, at the cost of lower event sensitivity (\res{rf/evsens} to \res{rfs/evsens}) and longer median latency (\res{rf/latmed} to \res{rfs/latmed}~s). Processing latency stayed in the millisecond range. The results show that the trade-off between false alarms and timeliness is the central design question for on-demand cueing.
+\end{abstract}
+
+\begin{IEEEkeywords}
+freezing of gait, Parkinson's disease, wearable sensors, on-demand cueing, random forest, AI agent
+\end{IEEEkeywords}

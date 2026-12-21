@@ -1,0 +1,41 @@
+% System architecture (TikZ, English). Modules (1)-(8) follow the course's Domain AI Agent template.
+\resizebox{\linewidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw=azblue!70!black, rounded corners=3pt, fill=white, align=center,
+              minimum height=1.3cm, text width=3.1cm, inner sep=4pt},
+  user/.style={box, fill=gray!8, text width=2.6cm},
+  arr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!70},
+  lab/.style={font=\scriptsize, fill=white, inner sep=1pt, align=center},
+]
+\node[user] (pat) at (0,2.4) {\circled{1} Patient\\virtual insole\\{\scriptsize Daphnet, 64 Hz replay}};
+\node[user] (cg)  at (0,-2.4) {\circled{1} Caregiver /\\physiotherapist};
+\node[box] (da) at (4.6,2.4) {\circled{4} Data Acquisition\\{\scriptsize MQTT / in-process queue}\\{\scriptsize SQLite event database}};
+\node[box] (ae) at (9.0,2.4) {\circled{5} Analytics Engine\\{\scriptsize 28 features $\rightarrow$ random forest}\\{\scriptsize $\rightarrow$ causal smoothing}};
+\node[box] (de) at (13.4,2.4) {\circled{7} Decision\\{\scriptsize alarm onset $\rightarrow$ one cue}};
+\node[user] (cue) at (13.4,4.6) {vibration / voice cue};
+\node[box] (ag) at (4.6,-2.4) {\circled{3} Planner \& Reasoning\\Agent\\{\scriptsize intent $\rightarrow$ tools $\rightarrow$ multi-step}\\{\scriptsize Gemini / offline rules}};
+\node[box] (st) at (9.0,-0.4) {\circled{5} Care statistics\\{\scriptsize counts, time/context}\\{\scriptsize Isolation Forest anomalies}};
+\node[box] (dk) at (9.0,-3.6) {\circled{6} Domain Knowledge\\{\scriptsize 14 cards with DOIs}\\{\scriptsize TF-IDF retrieval}};
+\node[box] (rec) at (13.4,-2.0) {\circled{7} Recommendation\\{\scriptsize statistics + knowledge}\\{\scriptsize sources, disclaimer}};
+\node[box] (out) at (17.6,-2.0) {\circled{8} Output\\{\scriptsize Streamlit dashboard}\\{\scriptsize weekly PDF report}};
+\begin{scope}[on background layer]
+  \node[fill=rtloop, rounded corners=6pt, inner sep=7pt, fit=(pat)(da)(ae)(de)(cue),
+        label={[font=\scriptsize\bfseries, text=orange!60!black, anchor=north west]north west:Real-time loop ($<1$ s, no LLM)}] {};
+  \node[fill=cgloop, rounded corners=6pt, inner sep=7pt, fit=(cg)(ag)(st)(dk)(rec)(out),
+        label={[font=\scriptsize\bfseries, text=azblue, anchor=south west]south west:Caregiver loop (seconds acceptable)}] {};
+\end{scope}
+\draw[arr] (pat) -- node[lab, above=2pt] {\circled{2} IMU stream\\MQTT} (da);
+\draw[arr] (da) -- node[lab, above=2pt] {2 s window\\every 0.5 s} (ae);
+\draw[arr] (ae) -- node[lab, above=2pt] {$\bar p_n\ge\theta$} (de);
+\draw[arr] (de) -- (cue);
+\draw[arr] (cue) -| (pat);
+\draw[arr] (cg) -- node[lab, above=2pt] {\circled{2} natural-\\language question} (ag);
+\draw[arr] (ag) -- (st);
+\draw[arr] (ag) -- (dk);
+\draw[arr] (st) -- (rec);
+\draw[arr] (dk) -- (rec);
+\draw[arr] (rec) -- (out);
+\draw[arr] (out.south) -- ++(0,-2.0) -| node[lab, pos=0.25, below=2pt] {answers, reports} (cg.south);
+\draw[arr, dashed] (da.south) -- node[lab, right, pos=0.45] {event records} (st.north west);
+\end{tikzpicture}}

@@ -11,7 +11,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.daphnet import FS
-from src.dashboard import live, paths
+from src.dashboard import bootstrap, live, paths
 from src.features import FEATURE_COLUMNS
 from tests.stream_helpers import FreezeIndexProbability, alternating_gait
 
@@ -26,6 +26,7 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setattr(paths, "DB_PATH", tmp_path / "events.db")
     monkeypatch.setattr(paths, "REPORTS_DIR", tmp_path / "reports")
     monkeypatch.setattr(live, "load_demo_inputs", lambda subject, minutes: (alternating_gait(20 * FS), BUNDLE))
+    monkeypatch.setattr(bootstrap, "demo_inputs_ready", lambda: True)  # no dataset download in tests
     at = AppTest.from_file(str(ROOT / "app" / "main.py"), default_timeout=60)
     at.run()
     assert not at.exception

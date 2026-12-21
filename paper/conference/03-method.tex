@@ -1,0 +1,62 @@
+% Proposed scheme (A2Z: P)
+\section{Proposed System}
+\label{sec:method}
+
+\subsection{Problem Formulation}
+Given a tri-axial ankle acceleration stream $\mathbf{x}(t)\in\mathbb{R}^3$ sampled at $f_s=64$~Hz (the position closest to an insole), at each decision time $\tau_n$ the system must output an alarm $a_n\in\{0,1\}$ using only data with $t\le\tau_n$, and issue a cue $c_n$ at alarm onset. The design is a multi-objective trade-off:
+\begin{equation}
+\begin{gathered}
+\max\ \text{event sensitivity},\quad \min\ \text{latency},\quad \min\ \text{FA/h}\\
+\text{s.t.}\ \ \text{processing time}<1\ \text{s}.
+\end{gathered}
+\label{eq:objective}
+\end{equation}
+In addition, given a caregiver question $Q$, the system returns an answer grounded in event records and domain knowledge, with sources.
+
+\subsection{Architecture}
+Fig.~\ref{fig:architecture} shows the eight modules. \circled{1}~Users are patients, who passively receive cues, and caregivers or physiotherapists, who query the records. \circled{2}~Inputs are the virtual-insole IMU stream (MQTT, eight samples per packet) and natural-language questions. \circled{3}~The caregiver agent identifies the intent and calls tools over several steps, using Gemini function calling or, without an API key, offline keyword rules. \circled{4}~Data acquisition subscribes to MQTT (falling back to an in-process queue with the same interface) and stores every decision in SQLite. \circled{5}~The analytics engine computes window features, random-forest probabilities, and smoothing, plus event statistics, time and context distributions, and Isolation Forest~\cite{liu2008isolation} anomaly days. \circled{6}~Domain knowledge consists of 14 cards with DOI-verified sources, retrieved by TF-IDF. \circled{7}~Decisions are a cue at alarm onset (real-time) and source-attributed recommendations (caregiver). \circled{8}~Outputs are a Streamlit dashboard and weekly PDF reports.
+
+\begin{figure*}[!t]
+\centering
+\input{conference/architecture}
+\caption{ParkinsonStep architecture. The orange real-time loop (patient, $<1$~s) contains no LLM; the blue caregiver loop tolerates seconds. \circled{1}--\circled{8} are the system modules.}
+\label{fig:architecture}
+\end{figure*}
+
+\subsection{Features and Causal Detection}
+Each 2-s window ($N=128$ samples) advances by $H=32$ samples (0.5~s) and never crosses a recording segment. For each channel $ch\in\{\text{fwd},\text{vert},\text{lat},\text{mag}\}$ (mag is the vector norm), the de-meaned, Hann-windowed signal gives band powers $P_{ch}[f_1,f_2)=\sum_{f_1\le f<f_2}|X_{ch}(f)|^2$, the Freeze Index~\cite{moore2008ambulatory}, and total power~\cite{bachlin2010wearable}:
+\begin{equation}
+\mathrm{FI}_{ch}=\frac{P_{ch}[3,8)}{P_{ch}[0.5,3)},\qquad P^{\text{tot}}_{ch}=P_{ch}[0.5,3)+P_{ch}[3,8).
+\end{equation}
+With mean, standard deviation, kurtosis, the two band powers, $P^{\text{tot}}_{ch}$, and $\mathrm{FI}_{ch}$, each window yields $4\times7=28$ features $\boldsymbol{\phi}(w_n)$. A random forest $M$ (200 trees) outputs $p_n=M(\boldsymbol{\phi}(w_n))$, which is averaged causally within the segment starting at $n_0$ and thresholded:
+\begin{align}
+\bar p_n &= \frac{1}{n-m_n+1}\sum_{j=m_n}^{n}p_j,\quad m_n=\max(n_0,n-k+1), \label{eq:smoothing}\\
+a_n &= [\bar p_n\ge\theta],\qquad c_n=a_n\wedge\neg a_{n-1}, \label{eq:alarm}
+\end{align}
+with $k=4$ (2~s) and $\theta=0.5$ fixed before any results were seen. Smoothing separates isolated probability spikes from sustained freezing; cueing only at onset avoids repeated vibration during one alarm. If every window after onset has $p_j\ge\theta$, the alarm fires within $k$ windows, so smoothing adds at most $(k-1)H/f_s=1.5$~s of latency. Each decision costs $O(N\log N)$ for the FFTs plus a fixed-size forest evaluation, independent of stream length. Algorithm~\ref{alg:live} gives the streaming implementation, which shares the feature code with the batch experiments.
+
+\begin{algorithm}[!t]
+\caption{Real-time FoG detection and cueing}
+\label{alg:live}
+\footnotesize
+\begin{algorithmic}[1]
+\Require sample stream; trained model $M$; $N{=}128$, $H{=}32$, $k{=}4$, $\theta{=}0.5$
+\Ensure per-window decision $(p_n,\bar p_n,a_n,c_n)$
+\State $buf\gets\emptyset$; $Q\gets$ queue of length $k$; $on\gets$ false; $s\gets0$
+\For{each sample $x$ received via MQTT}
+  \If{new segment \textbf{or} time gap $>1.5/f_s$}
+    \State clear $buf$ and $Q$; $on\gets$ false; $s\gets0$
+  \EndIf
+  \State append $x$ to $buf$ (keep last $N$); $s\gets s+1$
+  \If{$s<N$ \textbf{or} $(s-N)\bmod H\neq0$} \textbf{continue} \EndIf
+  \State $p\gets M.\textsc{Proba}(\textsc{Features}(buf))$ \Comment{28 features}
+  \State push $p$ to $Q$; $\bar p\gets\textsc{Mean}(Q)$ \Comment{Eq.~\eqref{eq:smoothing}}
+  \State $a\gets(\bar p\ge\theta)$; $c\gets a\wedge\neg on$; $on\gets a$
+  \If{$c$} emit vibration or voice cue \EndIf
+  \State log decision and processing latency to SQLite
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Caregiver Agent}
+The agent exposes five whitelisted tools: \code{query\_events}, \code{event\_stats}, \code{distribution}, \code{search\_knowledge}, and \code{weekly\_report}. With Gemini, the model may call tools for up to five rounds; invalid names or arguments are returned to the model as errors so that it can correct its call, and a provider failure falls back to offline rules. Offline, keyword rules select the tools, and an anomaly day automatically triggers retrieval of the ``when to see a doctor'' card. In both modes, \emph{numbers come only from tool results}, the sources of every called tool are appended by code, and a medical disclaimer is added when the question or a cited card is medical. The LLM therefore only interprets and phrases, so replacing the provider does not change the evidence behind an answer.

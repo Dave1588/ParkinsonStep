@@ -1,0 +1,73 @@
+% Experiments (A2Z: Q--V). All numbers are \res{} macros generated from results/.
+\section{Experiments}
+\label{sec:exp}
+
+\subsection{Setup}
+\textbf{Data.} We use the ankle tri-axial accelerometer of Daphnet~\cite{daphnet2010dataset,bachlin2010wearable}: \res{data/subjects} patients performing laboratory walking tasks, discarding samples outside the experiment. Windows are labeled FoG when at least half of their samples are FoG, giving \res{data/windows} windows, \res{data/fogwindows} of them FoG (\res{data/fogpct}\%), \res{data/events} FoG events, and \res{data/hours}~h of monitoring.
+
+\textbf{Protocol.} Leave-one-subject-out (LOSO): every subject is predicted by a model that never saw their data, with a fixed seed; rerunning gives identical numbers. Pooled metrics sum TP/FP/TN/FN, events, false alarms, and hours over subjects. Two subjects without FoG still count toward specificity, precision, and false alarms, since their false detections would be false cues.
+
+\textbf{Metrics.} Window level: sensitivity, specificity, precision, F1. Event level: an event is a run of windows containing FoG samples with at least one FoG-labeled window; \emph{event sensitivity} is the fraction of events with at least one alarm; \emph{latency} runs from event onset to the end of the first alarmed window; a \emph{false alarm} is a run of alarmed windows touching no FoG sample, reported per hour (FA/h). All rules were fixed before results were seen.
+
+\textbf{Baselines.} (1)~\emph{FI threshold}: $\mathrm{FI}_{\text{vert}}>\alpha\wedge P^{\text{tot}}_{\text{vert}}>\beta$~\cite{moore2008ambulatory,bachlin2010wearable}, with $\alpha,\beta$ grid-searched on the training subjects of each fold. (2)~\emph{Logistic regression} on signed-log, standardized features with balanced class weights. (3)~\emph{Random forest} without smoothing. (4)~\emph{RF + smoothing}, the full system ($k=4$, $\theta=0.5$). We do not train deep models; Section~\ref{sec:related} cites deep-learning results, which use different splits and metrics and are not directly comparable.
+
+\subsection{Main Results}
+Table~\ref{tab:baselines} compares the four methods. The full system has the highest F1 (\res{rfs/f1}), specificity (\res{rfs/spec}), and precision (\res{rfs/prec}), and the fewest false alarms: \res{rfs/fah} per hour versus \res{rf/fah} for the unsmoothed forest, \res{fi/fah} for the FI threshold, and \res{lr/fah} for logistic regression. Logistic regression has the best event sensitivity (\res{lr/evsens}) and latency (\res{lr/latmed}~s), but, like the FI threshold, it pays for them with several false cues per minute. Smoothing lowered event sensitivity from \res{rf/evsens} to \res{rfs/evsens} and raised median latency from \res{rf/latmed} to \res{rfs/latmed}~s, because several consecutive windows must be high before an alarm.
+
+\begin{table}[!t]
+\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{LOSO results pooled over \res{data/subjects} subjects and \res{data/events} FoG events. Ev.~Sens.: event sensitivity; Lat.: median latency (s).}
+\label{tab:baselines}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Method & Sens. & Spec. & Prec. & F1 & Ev.\ Sens. & Lat. & FA/h \\
+\midrule
+FI threshold & \res{fi/sens} & \res{fi/spec} & \res{fi/prec} & \res{fi/f1} & \res{fi/evsens} & \res{fi/latmed} & \res{fi/fah} \\
+Logistic reg. & \res{lr/sens} & \res{lr/spec} & \res{lr/prec} & \res{lr/f1} & \res{lr/evsens} & \res{lr/latmed} & \res{lr/fah} \\
+Random forest & \res{rf/sens} & \res{rf/spec} & \res{rf/prec} & \res{rf/f1} & \res{rf/evsens} & \res{rf/latmed} & \res{rf/fah} \\
+\textbf{RF + smooth.} & \res{rfs/sens} & \textbf{\res{rfs/spec}} & \textbf{\res{rfs/prec}} & \textbf{\res{rfs/f1}} & \res{rfs/evsens} & \res{rfs/latmed} & \textbf{\res{rfs/fah}} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Window sensitivity is only \res{rfs/sens}, yet \res{rfs/evsens} of events receive at least one cue: an episode spans many windows, and the purpose of a cue is to help the patient take the first step, not to flag every window. Smoothing reduced false-positive windows only from \res{rf/fpwin} to \res{rfs/fpwin}, but false alarms from \res{rf/fa} to \res{rfs/fa}; it removes mainly short, scattered alarms, which are exactly the spurious vibrations that disturb patients.
+
+\textbf{Per-subject variation.} Window sensitivity ranged from \res{S01/sens} (S01) and \res{S03/sens} (S03) down to \res{S02/sens}, \res{S06/sens}, and \res{S08/sens} (S02, S06, S08), and false alarms from \res{S10/fah} (S10) to \res{S01/fah} per hour (S01), reflecting the heterogeneous FoG subtypes~\cite{schaafsma2003subtypes}.
+
+\textbf{Feature importance.} Three Freeze Index features rank among the top six (vertical \res{imp/freeze_index_vert}, forward \res{imp/freeze_index_fwd}, magnitude \res{imp/freeze_index_mag}), consistent with 3--8~Hz trembling during FoG~\cite{moore2008ambulatory}. The top feature, however, is the mean forward acceleration (\res{imp/mean_fwd}), which mainly reflects sensor orientation relative to gravity and may encode differences in sensor placement between subjects.
+
+\textbf{Processing latency.} In two single-machine MQTT replays of subject S01 (3~min at 10$\times$ speed, 357 windows), the end-to-end processing latency from the last sample of a window to the decision had a median of \lit{8.1}~ms, a 95th percentile of at most \lit{11.0}~ms, and a maximum of at most \lit{45.3}~ms, two orders of magnitude below the 1-s requirement. These runs exclude wireless transmission and a physical motor.
+
+\subsection{Parameter Analysis}
+The sweeps illustrate trade-offs only; the main configuration was fixed in advance. As the smoothing length grows (Table~\ref{tab:smoothing}), false alarms fall from \res{sm1/fah} to \res{sm12/fah} per hour, but event sensitivity drops from \res{sm1/evsens} to \res{sm12/evsens}; F1 peaks at $k=3$--4, and most of the reduction is obtained by $k=4$. Lowering the probability threshold (Fig.~\ref{fig:threshold}) to $\theta=\res{thrbest/value}$ gives the highest F1 (\res{thrbest/f1}) with event sensitivity \res{thrbest/evsens} and median latency \res{thrbest/latmed}~s, but almost doubles false alarms (\res{thrbest/fah} versus \res{thr0.5/fah} per hour). Because this optimum was found after seeing the results, we keep $\theta=0.5$ as the main result and see the threshold as a per-patient setting.
+
+\begin{table}[!t]
+\centering\scriptsize
+\caption{Effect of the smoothing length $k$ (random forest, $\theta=0.5$).}
+\label{tab:smoothing}
+\begin{tabular}{rrrrrr}
+\toprule
+$k$ & s & F1 & Ev.\ Sens. & Lat.\ (s) & FA/h \\
+\midrule
+1 & 0.5 & \res{sm1/f1} & \res{sm1/evsens} & \res{sm1/latmed} & \res{sm1/fah} \\
+2 & 1.0 & \res{sm2/f1} & \res{sm2/evsens} & \res{sm2/latmed} & \res{sm2/fah} \\
+3 & 1.5 & \res{sm3/f1} & \res{sm3/evsens} & \res{sm3/latmed} & \res{sm3/fah} \\
+\textbf{4} & \textbf{2.0} & \textbf{\res{sm4/f1}} & \res{sm4/evsens} & \res{sm4/latmed} & \res{sm4/fah} \\
+6 & 3.0 & \res{sm6/f1} & \res{sm6/evsens} & \res{sm6/latmed} & \res{sm6/fah} \\
+12 & 6.0 & \res{sm12/f1} & \res{sm12/evsens} & \res{sm12/latmed} & \res{sm12/fah} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/sweep_threshold.png}
+\caption{Effect of the probability threshold $\theta$ (RF + smoothing, LOSO pooled): window-level rates, median latency, and false alarms per hour. The dashed line marks $\theta=0.5$.}
+\label{fig:threshold}
+\end{figure}
+
+\subsection{Answers to the Research Questions}
+\textbf{RQ1: Does a learned detector beat the FI threshold across patients?} Partly: the random forest exceeds the FI threshold in F1 (\res{rf/f1} vs.\ \res{fi/f1}) and specificity with less than half the false alarms, but logistic regression does not (\res{lr/f1}), so nonlinearity rather than learning per se matters.
+\textbf{RQ2: Does causal smoothing reduce false alarms at an acceptable cost?} Yes, by about two thirds, at the cost of event sensitivity and about 0.6~s of median latency, within the 1.5-s bound of Section~\ref{sec:method}.
+\textbf{RQ3: Is processing fast enough?} Yes; algorithmic latency (median \res{rfs/latmed}~s), set by window and smoothing length, is the bottleneck. The caregiver loop was verified with automated tests (tool selection, sources, disclaimers, reports, Gemini fallback) on four weeks of \emph{simulated} care records, so we make no quantitative claim about it.

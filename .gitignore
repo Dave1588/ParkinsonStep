@@ -29,3 +29,21 @@ data/events.db*
 
 # Caregiver weekly reports (regenerate with: python -m src.agent --report)
 reports/
+
+# Course materials and deliverables kept locally only (not part of the code handover)
+AI Agent 期末報告/
+ParkinsonStep 動畫/
+# Generated slide decks (rebuild with: python -m slides.build_deck c); the final deck is submitted separately
+slides/*.pptx
+# LaTeX build output (compile with XeLaTeX + biber, see paper/README.md)
+paper/*.pdf
+paper/*.aux
+paper/*.bbl
+paper/*.bcf
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.run.xml
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.xdv

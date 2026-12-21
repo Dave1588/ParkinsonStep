@@ -4,6 +4,17 @@
 
 正文依 A2Z 寫作法組織，但不顯示 A2Z 標籤（`\az{字母}{名稱}` 只放 `\label`）；對照表、逐篇文獻整理表與領域深度研究（Deep Research）都在附錄（單欄）。
 
+## 英文會議版（IEEE conference，目標 6 頁內）
+
+`conference.tex` 是投稿 IEEE 研討會（ICCE-TW 2027／ICEIB 2027）用的英文版，IEEEtran `conference` 格式，章節在 `conference/`。它和中文期刊版共用 `references.bib`、`generated/results.tex` 與 `figures/*.png`，所以實驗數字同樣由 `\res{key}` 產生，`tests/test_paper_tex.py` 也會檢查它。
+
+- 目前編譯結果：**5 頁**（Times 字型 TeX Gyre Termes），0 錯誤、0 超出版面。
+- 本機（MiKTeX）：`xelatex conference.tex` → `biber conference` → `xelatex conference.tex` 兩次，輸出 `conference.pdf`（PDF 與暫存檔不進 git）。
+- Overleaf：上傳方式同下，**Main document 改選 `conference.tex`**。
+- 投稿前要補：作者的英文姓名、email，以及學程的官方英文名稱（`conference.tex` 標有 TODO）；並依研討會的 call for papers 確認頁數上限。
+- 引用的 24 篇文獻都已在官方頁面查證並截圖，紀錄在 [`docs/reference-check/`](../docs/reference-check/README.md)。
+- 和中文版的差異：Deep Research、逐篇文獻整理表、流程圖、照護者代理人與 LOSO 的虛擬碼只在中文版；英文版保留架構圖、演算法 1、主結果表、平滑參數表與門檻參數圖。
+
 ## 檔案
 
 | 檔案 | 內容 |
